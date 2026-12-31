@@ -2,56 +2,93 @@
 
 **Don't Just Analyse Data. Verify It.**
 
-MetricVerity AI helps analysts explain why a business number changed after data review. It connects a reported value to its dataset revision, calculation, contributing rows, and review decisions. A finance analyst can reconcile a revenue adjustment, an operations analyst can investigate a downtime question, and a reporting team can share the supporting evidence with a reviewer.
+MetricVerity AI is an open-source data analytics platform for results that can be traced back to the underlying records. Data analysts, business analysts, and finance and operations teams can review data quality, see how a correction changes a metric, and share the calculation and evidence with another reviewer.
 
-**IRYS Challenge 02 competition edition** · Developed by **Sana Khannam**
+## Live application
 
-- [Live application](https://metricverity-ai.streamlit.app/)
-- **Public walkthrough video:** Pending owner recording and upload.
-- [Known limitations](KNOWN_LIMITATIONS.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+Open [MetricVerity AI on Streamlit Community Cloud](https://metricverity-ai.streamlit.app/) to use the hosted application. The [local setup](#run-locally) runs a separate instance on your machine.
 
-## Why it matters
+## Key capabilities
 
-| Judging criterion | What this project demonstrates |
+- Import and profile supported files or data connections. Inspect missing values, duplicates, inferred types, and field mappings.
+- Review individual or eligible bulk corrections with stable row IDs, before-and-after values, and Undo/Redo.
+- Connect tables, validate relationships, and run supported SQL and Excel-compatible calculations against a selected revision.
+- Create KPIs and charts, ask supported business questions, and inspect the calculation, contributing rows, and exclusions.
+- Collect revision-pinned reports, export a checksummed Evidence Pack, and download or restore portable workspaces.
+- Run supported workflows manually and compare selected DataFrame calculations with an independent benchmark reference.
+
+## Application workspaces
+
+| Workspace | What you can do |
 |---|---|
-| Product Sense | A single review-to-report workflow for analysts who need defensible numbers. On the bundled Synthetic Sales example, removing one reviewed duplicate changes the sales total from 964.00 to 844.00. The 120.00 difference traces to a specific source row. |
-| Engineering Quality | DataFrame execution for supported small datasets, disk-backed SQLite for staged datasets, stable row IDs, immutable imported data, explicit Working Copy operations, controlled corrections, Undo/Redo, deterministic calculations, and revision-pinned exports. |
-| Go-to-Market | An initial adoption hypothesis is that data and business analysts, finance teams, and operations teams could adopt the tool for recurring spreadsheet checks and evidence-backed reports. A pilot would test time to reconcile a discrepancy and whether a second reviewer can reproduce the published result. No commercial traction is claimed. |
+| Upload & Connect Data | Load synthetic samples, validate uploads or supported connections, and restore workspaces. |
+| Profile & Validate Data | Check quality, confirm field mappings, and inspect the selected dataset revision. |
+| Clean & Transform Data | Review findings, preview corrections, and inspect the audit trail. |
+| Data Integration & Modelling | Connect tables, validate keys and cardinality, and calculate results in Formula Studio. |
+| Analytics, KPIs & Dashboards | Generate revision-linked KPIs and charts, and build supported DataFrame dashboards. |
+| Business Insights & Root Cause | Ask supported analytical questions and trace answers to calculations and data. |
+| Reports & Export | Select captured results and export reports, tables, or evidence. |
+| Automation & Workspace Management | Run configured workflows, review run history, and manage portable workspaces. |
+| Settings & Benchmark Lab | Set display preferences and run supported DataFrame benchmarks. |
 
-## Workspaces
+## System architecture
 
-1. **Upload & Connect Data** — choose a synthetic sample, validate an upload or approved connection, or restore a portable workspace.
-2. **Profile & Validate Data** — inspect completeness, repeats, field types, mappings, and selected revisions.
-3. **Clean & Transform Data** — review findings, preview eligible bulk actions, apply verified changes, and inspect revision history and evidence.
-4. **Data Integration & Modelling** — connect tables, validate relationships, run supported integrations, and use Formula Studio for controlled calculations.
-5. **Analytics, KPIs & Dashboards** — calculate revision-bound KPIs, generate compatible charts, and compose supported DataFrame dashboards.
-6. **Business Insights & Root Cause** — ask supported questions, clarify ambiguous fields, and inspect calculations, coverage, and evidence.
-7. **Reports & Export** — select captured results and export shareable documents, tables, or a checksummed Evidence Pack.
-8. **Automation & Workspace Management** — run supported workflows manually, inspect run history, and manage workspace downloads.
-9. **Settings & Benchmark Lab** — set display preferences and run supported DataFrame accuracy and performance benchmarks.
+Streamlit provides the interface. The application separates ingestion, validation, review, calculation, and report generation. Supported small datasets use DataFrame execution. Larger staged datasets use disk-backed SQLite for full-revision queries and bounded page reads. The imported Original is immutable. A Working Copy starts from a known revision, and approved changes retain stable row IDs and an audit trail. [Architecture](docs/ARCHITECTURE.md)
 
-See [workspace details](docs/WORKSPACES.md) and the [architecture](docs/ARCHITECTURE.md).
+## Engineering highlights
 
-## Run locally
+- **Reproducible reconciliation:** In Synthetic Sales, removing one reviewed duplicate changes the total from **964.00 to 844.00**. The **120.00** difference traces to source row 5.
+- **Bounded large-file processing:** A recorded local Chrome run uploaded **110,520,983 bytes** in acknowledged chunks, activated **120,001 rows**, and matched an independently calculated source checksum. The timing and memory figures apply to the recorded setup.
+- **Revision-linked reporting:** Saved receipts retain the captured revision and analytical evidence, so a report can still be inspected after the underlying workspace changes.
 
-Use standard **CPython 3.14**, tested locally with **3.14.7**. From the repository root:
+[Measurements and verification](docs/ENGINEERING_EVIDENCE.md)
+
+## Getting started
+
+Use standard **CPython 3.14**. Local verification used **3.14.7**. From the repository root, create an environment and install the pinned dependencies:
 
 ```sh
 python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m pip check
+```
+
+The bundled synthetic samples require no application secrets.
+
+### Run locally
+
+From the repository root with the environment active:
+
+```sh
 python -m streamlit run app.py --server.address=127.0.0.1
 ```
 
-Open [http://127.0.0.1:8501/](http://127.0.0.1:8501/) and choose **Upload & Connect Data → Sample Dataset → Synthetic Sales**. No application secrets are needed for the bundled demo. The source release includes the Cloud-style entry point. Portable download and restore are available without a trusted-local launcher. For Streamlit Community Cloud, use the repository root and `app.py`, select Python 3.14, and leave Secrets empty for the synthetic demo.
+Once Streamlit starts, open [http://127.0.0.1:8501/](http://127.0.0.1:8501/) and select **Upload & Connect Data → Sample Dataset → Synthetic Sales**.
 
-## Reproduce the evidence
+## Testing and reproducibility
 
 ```sh
+python -m pip check
 python -m pytest -q -p no:cacheprovider tests
 ```
 
-This directory includes a selected test set and four bundled synthetic CSVs. A historical local Chrome run uploaded **110,520,983 bytes** in acknowledged chunks and activated **120,001 rows**, with an independently matched source checksum. Treat that measurement as evidence for the recorded setup. See [engineering evidence](docs/ENGINEERING_EVIDENCE.md) for measurement boundaries, the reproducible benchmark command, and release verification status.
+The included focused suite recorded **185 passing tests** on Python 3.14.7. It covers cleaning, reconciliation, integration, calculations, selected reports, and download integrity. [Reproduction details](docs/ENGINEERING_EVIDENCE.md#reproduce-the-synthetic-sales-reconciliation)
 
-The video plan uses the owner's separately supplied 10,000-row Retail dataset. [Demo preparation](docs/DEMO.md)
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Workspaces and engine coverage](docs/WORKSPACES.md)
+- [Engineering evidence and development timeline](docs/ENGINEERING_EVIDENCE.md)
+- [Changelog](CHANGELOG.md)
+
+## Known limitations
+
+Supported operations, chart types, and automation steps vary by engine. Benchmark Lab and Dashboard Designer execution are available on the DataFrame path. Workflow execution is manual. Portable workspace archives are unencrypted. [Full limitations](KNOWN_LIMITATIONS.md)
+
+## License
+
+Licensed under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for upstream attribution and licence terms.
+
+## Author
+
+Developed by Sana Khannam.
