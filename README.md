@@ -7,7 +7,11 @@
 <p align="center"><strong>Don't Just Analyse Data. Verify It.</strong></p>
 <p align="center">Developed by Sana Khannam.</p>
 
-MetricVerity AI is an open-source data analytics platform for results that can be traced back to the underlying records. Data analysts, business analysts, and finance and operations teams can review data quality, see how a correction changes a metric, and share the calculation and evidence with another reviewer.
+## Overview
+
+MetricVerity AI is an open-source, evidence-driven data analytics platform that brings data ingestion, profiling, cleaning, integration, analytical calculations, visualization, business insights, reporting, and automation into a unified workspace.
+
+Designed for data analysts, business analysts, and organizations, it helps users transform raw data into reliable, actionable insights while maintaining transparency, traceability, and control throughout the analytical lifecycle.
 
 ## Live application
 
