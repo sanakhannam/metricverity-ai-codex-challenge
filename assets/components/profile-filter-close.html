@@ -1,0 +1,29 @@
+<script>
+(() => {
+    if (window.metricverityProfileFilterClose) return;
+    window.metricverityProfileFilterClose = true;
+    const field = '[class*="st-key-profile-filter-columns"] input[role="combobox"]';
+    const close = input => {
+        requestAnimationFrame(() => {
+            if (input.isConnected) {
+                input.dispatchEvent(new KeyboardEvent("keydown", {
+                    key: "Escape", code: "Escape", bubbles: true, cancelable: true
+                }));
+            }
+        });
+    };
+    document.addEventListener("click", event => {
+        const option = event.target.closest('[role="option"]');
+        if (!option?.closest('[data-testid="stMultiSelectDropdown"]')) return;
+        const input = document.querySelector(field + '[aria-expanded="true"]');
+        if (input && option.closest('[role="listbox"]')?.id === input.getAttribute("aria-controls")) {
+            close(input);
+        }
+    }, true);
+    document.addEventListener("keydown", event => {
+        if (event.key === "Enter" && event.target.matches(field + '[aria-expanded="true"][aria-activedescendant]')) {
+            close(event.target);
+        }
+    }, true);
+})();
+</script>

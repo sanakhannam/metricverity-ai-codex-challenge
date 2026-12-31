@@ -1,0 +1,50 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+.env
+.env.*
+.streamlit/secrets.toml
+uploads/
+exports/
+
+# Workspace snapshots and private datasets
+*.mvworkspace
+*.mvdisk
+*.mvdb
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+metricverity-workspaces.sqlite3
+metricverity-workspaces.sqlite3-*
+private_data/
+private-data/
+private_datasets/
+private-datasets/
+data/private/
+datasets/private/
+
+# Local credentials and key material
+credentials.json
+.aws/
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+
+# Private offline SQLite staging artifacts
+metricverity-stage-*/
+records.sqlite3
+records.sqlite3-*
+
+# Private local preview logs and launchd job metadata
+.local-preview/

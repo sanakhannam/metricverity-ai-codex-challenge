@@ -1,0 +1,13 @@
+Order ID,Order Date,Region,Product,Sales Amount,Total Cost
+0001,2026-11-01,West,Desk lamp,120.00,75.00
+0002,2026-11-02,North,Notebook,48.00,24.00
+0003,2026-11-03,East,Desk mat,90.00,55.00
+0004,2026-11-04,South,Desk lamp,120.00,75.00
+0004,2026-11-04,South,Desk lamp,120.00,75.00
+0005,2026-11-05, West ,Notebook,48.00,24.00
+0006,2026-11-06,,Cable tray,65.00,35.00
+0007,2026-11-07,North,Desk mat,,55.00
+0008,2026-11-31,East,Desk lamp,120.00,75.00
+0009,2026-11-09,South,Notebook,48.00,
+0010,2026-11-10,West,Cable tray,65.00,35.00
+0011,2026-11-11,North,Desk lamp,120.00,75.00

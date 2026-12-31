@@ -1,0 +1,26 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+disableDataExport = true
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[server]
+headless = true
+# Deployment transport envelope, including room for workspace multipart framing.
+# Importers apply format-specific validation and processing budgets.
+maxUploadSize = 97
+
+[theme]
+base = "light"
+primaryColor = "#21858A"
+backgroundColor = "#F4F7FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#102C43"
+font = "sans-serif"
+
+[theme.sidebar]
+backgroundColor = "#17394F"
+secondaryBackgroundColor = "#286078"
+textColor = "#BCD9E7"

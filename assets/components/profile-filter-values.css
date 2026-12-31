@@ -1,0 +1,32 @@
+:host { color: var(--st-text-color); font: inherit; }
+label { display: block; margin-bottom: .25rem; font-size: .875rem; }
+.wrapper { position: relative; }
+.field {
+    display: flex; align-items: center; min-height: 2.5rem;
+    background: var(--st-secondary-background-color); border-radius: .5rem;
+    border: 1px solid var(--st-border-color, #8886);
+}
+.field:focus-within { border-color: var(--st-primary-color); }
+input {
+    flex: 1; min-width: 0; padding: .5rem .75rem; border: 0; outline: 0;
+    color: inherit; background: transparent; font: inherit;
+}
+button {
+    display: inline-grid; place-items: center; flex: 0 0 2rem;
+    align-self: stretch; padding: 0; border: 0; color: inherit;
+    background: transparent; cursor: pointer; font: inherit;
+}
+button[hidden], .popup[hidden] { display: none; }
+.popup {
+    position: absolute; top: calc(100% + .25rem); inset-inline: 0;
+    z-index: 100; max-height: 16rem; overflow: auto;
+    background: var(--st-background-color); border: 1px solid var(--st-border-color, #8886);
+    border-radius: .5rem; box-shadow: 0 .25rem .75rem #0003;
+}
+[role="option"], [role="status"]:not(:empty) {
+    padding: .5rem .75rem; overflow-wrap: anywhere; white-space: pre-wrap;
+}
+[role="option"] { cursor: pointer; }
+[role="option"]:hover, [role="option"].active, [role="option"][aria-selected="true"] {
+    background: var(--st-secondary-background-color);
+}

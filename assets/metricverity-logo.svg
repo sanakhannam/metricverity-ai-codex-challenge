@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">MetricVerity AI</title>
+  <rect width="48" height="48" rx="11" fill="#21858A"/>
+  <path d="M10 29h6v10h-6zm9-5h6v15h-6zm9-5h6v20h-6z" fill="#8EDCD5"/>
+  <path d="m22 15 5 5L38 9" fill="none" stroke="#FFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,8 @@
+SKU,Item,Category,Warehouse,Units On Hand,Reorder Point
+INV-101,Safety gloves,Safety,Central,48,20
+INV-102,Face shields,Safety,North,16,12
+INV-103,Packing tape,Packaging,Central,54,25
+INV-104,Shipping labels,"Packaging ",North,36,20
+INV-105,Small cartons,Packaging,Central,,30
+INV-106,Storage bins,Storage,North,9,10
+INV-106,Storage bins,Storage,North,9,10
