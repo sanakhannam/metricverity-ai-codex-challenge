@@ -1,6 +1,11 @@
-# MetricVerity AI
+<p align="center">
+  <img src="assets/metricverity-logo.svg" alt="MetricVerity AI logo" width="96" height="96">
+</p>
 
-**Don't Just Analyse Data. Verify It.**
+<h1 align="center">MetricVerity AI</h1>
+
+<p align="center"><strong>Don't Just Analyse Data. Verify It.</strong></p>
+<p align="center">Developed by Sana Khannam.</p>
 
 MetricVerity AI is an open-source data analytics platform for results that can be traced back to the underlying records. Data analysts, business analysts, and finance and operations teams can review data quality, see how a correction changes a metric, and share the calculation and evidence with another reviewer.
 
@@ -88,7 +93,3 @@ Supported operations, chart types, and automation steps vary by engine. Benchmar
 ## License
 
 Licensed under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for upstream attribution and licence terms.
-
-## Author
-
-Developed by Sana Khannam.
