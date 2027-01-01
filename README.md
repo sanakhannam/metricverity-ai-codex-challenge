@@ -38,10 +38,6 @@ MetricVerity AI is built around a fundamental belief: an insight is only as trus
 
 Open [MetricVerity AI on Streamlit Community Cloud](https://metricverity-ai.streamlit.app/) to use the hosted application. The [local setup](#run-locally) runs a separate instance on your machine.
 
-### Demo Video
-
-Watch the [MetricVerity AI walkthrough on LinkedIn](https://lnkd.in/p/dErUb7ju) to explore the application in action.
-
 ## Core Capabilities & Application Workspaces
 
 MetricVerity AI organizes the analytical lifecycle into nine interconnected workspaces, enabling users to move from raw data to evidence-backed business insights within a unified platform.
@@ -129,6 +125,35 @@ The architecture combines shared application functionality with engine-specific 
 
 For further information, see the [Architecture Documentation](docs/ARCHITECTURE.md).
 
+## Codex-Assisted Development
+
+MetricVerity AI was developed by Sana Khannam as an individual project for the Build with Codex — One-Month Build Challenge.
+
+Development commenced on December 6, 2026, following workshop attendance on December 5, 2026.
+
+OpenAI Codex supported the software development lifecycle through structured implementation, iterative verification and owner-guided review.
+
+| Lifecycle Stage | Development Contribution |
+|---|---|
+| Understand | Requirements discovery, problem definition and analytical objectives |
+| Plan | Architecture, implementation milestones and acceptance criteria |
+| Build | Application development, integration and iterative refinement |
+| Test | Automated testing, browser verification and independent calculation comparisons |
+| Review | Defect investigation, owner acceptance and regression verification |
+| Document | Contributor instructions, architecture and engineering evidence |
+| Ship | Reviewed release preparation and public repository publication |
+| Automate | Repeatable verification scripts, benchmarks and supported workflows |
+
+The development process emphasizes reusable architecture, data integrity, traceability, reproducibility and responsible AI-assisted engineering.
+
+### Development Evidence
+
+The historical development evidence collection indexed 135 Codex sessions and 368 source artifacts, covering implementation decisions, testing, corrections, model usage and engineering verification. This inventory is not a claim that all original transcripts are public.
+
+For the original development chronology and evidence methodology, see [Development History](docs/DEVELOPMENT_HISTORY.md).
+
+For contributor requirements and engineering standards, see [AGENTS.md](AGENTS.md).
+
 ## Engineering Verification & Performance Evidence
 
 MetricVerity AI has been evaluated through functional testing, independent calculation comparisons, cross-domain datasets, and large-file processing workflows.
@@ -140,11 +165,11 @@ MetricVerity AI has been evaluated through functional testing, independent calcu
 | **Calculation Accuracy** | Supported analytical calculations and formula operations evaluated through functional testing and independent reference comparisons for selected benchmarks. |
 | **Dual-Engine Verification** | Supported analytical workflows evaluated across DataFrame and SQLite execution. |
 | **Data Reconciliation** | Verified analytical differences following controlled data corrections against independently calculated expected results. |
-| **Automated Testing** | The included focused test suite recorded 185 passing tests covering selected application functionality. |
+| **Automated Testing** | A previous focused verification recorded 185 passing tests covering selected application functionality. This is historical evidence, not a fresh test result for the Codex Challenge release. |
 
 These results represent recorded engineering verification under specific test conditions and do not imply unlimited scalability, complete engine parity, or guaranteed hosted performance.
 
-For detailed measurements and reproducibility information, see [Engineering Evidence](docs/ENGINE_EVIDENCE.md).
+For detailed measurements and reproducibility information, see [Engineering Evidence](docs/ENGINEERING_EVIDENCE.md).
 
 ## Getting Started & Testing
 
@@ -158,8 +183,8 @@ For detailed measurements and reproducibility information, see [Engineering Evid
 Clone the repository:
 
 ```sh
-git clone https://github.com/sanakhannam/metricverity-ai-irys-challenge.git
-cd metricverity-ai-irys-challenge
+git clone https://github.com/sanakhannam/metricverity-ai-codex-challenge.git
+cd metricverity-ai-codex-challenge
 ```
 
 Create a virtual environment and install the required dependencies using the instructions for your operating system.
@@ -213,10 +238,13 @@ For recorded verification results, refer to [Engineering Verification & Performa
 
 ## Documentation
 
+- [Contributor Instructions and Engineering Standards](AGENTS.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [Application Workspaces & Engine Coverage](docs/WORKSPACES.md)
 - [Engineering Evidence & Verification](docs/ENGINEERING_EVIDENCE.md)
+- [Development History & Codex Lifecycle](docs/DEVELOPMENT_HISTORY.md)
 - [Changelog](CHANGELOG.md)
+- [Known Limitations](KNOWN_LIMITATIONS.md)
 
 ## Known Limitations
 
