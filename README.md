@@ -38,28 +38,35 @@ MetricVerity AI is built around a fundamental belief: an insight is only as trus
 
 Open [MetricVerity AI on Streamlit Community Cloud](https://metricverity-ai.streamlit.app/) to use the hosted application. The [local setup](#run-locally) runs a separate instance on your machine.
 
-## Key capabilities
+## Core Capabilities & Application Workspaces
 
-- Import and profile supported files or data connections. Inspect missing values, duplicates, inferred types, and field mappings.
-- Review individual or eligible bulk corrections with stable row IDs, before-and-after values, and Undo/Redo.
-- Connect tables, validate relationships, and run supported Formula Studio calculations against the current revision of the active dataset role and apply captured numeric scalars to every retained row or to one row selected through the searchable Source Row ID dropdown.
-- Create KPIs and charts, ask supported business questions, and inspect the calculation, contributing rows, and exclusions.
-- Collect revision-pinned reports, export a checksummed Evidence Pack, and download or restore portable workspaces.
-- Run supported workflows manually and compare selected DataFrame and SQLite calculations with an independent benchmark reference.
+MetricVerity AI organizes the analytical lifecycle into nine interconnected workspaces, enabling users to move from raw data to evidence-backed business insights within a unified platform.
 
-## Application workspaces
+| No. | Workspace | Core Capabilities |
+|---|---|---|
+| 01 | **Upload & Connect Data** | Import supported CSV, TSV, Excel, JSON, JSONL, and PDF tables. Connect supported databases and APIs, import from URLs, manage connected tables, process large files through chunked uploads, and restore portable workspaces. |
+| 02 | **Profile & Validate Data** | Automatically profile datasets, identify missing values and duplicates, inspect schemas and data types, validate semantic mappings, browse dataset records, and manage Original Dataset and Working Copy revisions. |
+| 03 | **Clean & Transform Data** | Review data quality findings, approve or reject individual and eligible bulk corrections, handle duplicates and missing values, review outliers, perform manual corrections, compare reviewed records, and manage changes through revision history and Undo/Redo. |
+| 04 | **Data Integration & Modelling** | Perform supported calculations through Formula Studio, validate and preview results, add supported outputs to columns or reports, connect tables, inspect relationships and cardinality, and perform supported joins, lookups, append, and union operations. |
+| 05 | **Analytics, KPIs & Dashboards** | Build KPIs, perform aggregations and grouped analysis, create supported visualizations, design interactive dashboards, apply filters and slicers, and collect analytical outputs for reporting. |
+| 06 | **Business Insights & Root Cause** | Ask natural-language analytical questions, explore schema-aware suggestions, investigate business patterns, perform supported diagnostic analysis, and inspect evidence-backed explanations and supporting calculations. |
+| 07 | **Reports & Export** | Collect revision-linked analytical results, build and preview reports, preserve supporting evidence, and export supported reports, datasets, and evidence packages in multiple formats. |
+| 08 | **Automation & Workspace Management** | Configure reusable workflows, execute supported automation steps manually, inspect run history, generate supported reports, and download or restore portable workspaces. |
+| 09 | **Settings & Benchmark Lab** | Customize application preferences, run supported calculation accuracy and processing performance benchmarks, compare expected and actual results, inspect benchmark history, and export verification evidence. |
 
-| Workspace | What you can do |
-|---|---|
-| Upload & Connect Data | Load synthetic samples, validate uploads or supported connections, and restore workspaces. |
-| Profile & Validate Data | Check quality, confirm field mappings, and inspect the selected dataset revision. |
-| Clean & Transform Data | Review findings, preview corrections, and inspect the audit trail. |
-| Data Integration & Modelling | Connect tables, validate keys and cardinality, and calculate results in Formula Studio. |
-| Analytics, KPIs & Dashboards | Generate revision-linked KPIs and charts, and build and save supported dashboards on DataFrame and SQLite. |
-| Business Insights & Root Cause | Ask supported analytical questions and trace answers to calculations and data. |
-| Reports & Export | Select captured results and export reports, tables, or evidence. |
-| Automation & Workspace Management | Run configured workflows, review run history, and manage portable workspaces. |
-| Settings & Benchmark Lab | Set display preferences and run supported benchmarks on DataFrame and SQLite. |
+### Cross-Workspace Capabilities
+
+- **Dual-Engine Execution:** In-memory DataFrame and disk-backed SQLite processing for supported workflows.
+- **Multi-Technology Formula Studio:** Supported analytical operations across Excel, SQL, Python, Power Query M, Power BI/DAX, Tableau, Statistics, and PySpark.
+- **Data Preservation:** Immutable Original Dataset and controlled Working Copy transformations.
+- **Revision Management:** Stable source row identities, revision history, and supported Undo/Redo operations.
+- **Evidence-Driven Analytics:** Analytical results linked to supporting calculations, dataset revisions, contributing records, and exclusions.
+- **Flexible Reporting:** Supported PDF, DOCX, CSV, Excel, JSON, and evidence ZIP exports.
+- **Workspace Portability:** Download and restore supported workspace data, configurations, reports, and analytical evidence.
+
+Operation availability, visualization coverage, and execution capabilities vary by technology and processing engine.
+
+For detailed functionality and engine coverage, see [Workspace Documentation](docs/WORKSPACES.md).
 
 ## System architecture
 
