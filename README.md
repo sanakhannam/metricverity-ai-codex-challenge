@@ -100,9 +100,30 @@ This workflow is flexible rather than strictly sequential. Users can revisit rel
 
 Throughout the lifecycle, MetricVerity AI emphasizes original data preservation, controlled transformations, traceability, and evidence-driven analytical results.
 
-## System architecture
+## Architecture & Technology Stack
 
-Streamlit provides the interface. The application separates ingestion, validation, review, calculation, and report generation. Supported small datasets use DataFrame execution. Larger staged datasets use disk-backed SQLite for full-revision queries and bounded page reads. The imported Original is immutable. A Working Copy starts from a known revision, and approved changes retain stable row IDs and an audit trail. [Architecture](docs/ARCHITECTURE.md)
+MetricVerity AI follows the engineering principle **"Implement Once, Work Anywhere."** Its modular, dual-engine architecture is designed to support reusable analytical capabilities across different domains, dataset schemas, and data sizes.
+
+### Dual-Engine Execution
+
+| Processing Engine | Purpose |
+|---|---|
+| **DataFrame Engine** | In-memory data processing and analytical execution. |
+| **SQLite Engine** | Disk-backed data processing for larger datasets and bounded-memory workflows. |
+
+The architecture combines shared application functionality with engine-specific execution, supporting consistent analytical workflows where implemented.
+
+### Technology Stack
+
+| Technology | Role |
+|---|---|
+| Python | Core application development and analytical logic |
+| Streamlit | Interactive application interface |
+| Pandas | DataFrame-based processing |
+| SQLite | Disk-backed data storage and analytical execution |
+| OpenAI Codex | AI-assisted software development |
+
+For further information, see the [Architecture Documentation](docs/ARCHITECTURE.md).
 
 ## Engineering highlights
 
