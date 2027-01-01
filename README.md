@@ -5,7 +5,8 @@
 <h1 align="center">MetricVerity AI</h1>
 
 <p align="center"><strong>Don't Just Analyse Data. Verify It.</strong></p>
-<p align="center">Developed by Sana Khannam.</p>
+<p align="center">An Open-Source, Evidence-Driven Data Analytics Platform</p>
+<p align="center">Developed by Sana Khannam</p>
 
 ## Overview
 
