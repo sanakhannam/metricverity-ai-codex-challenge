@@ -10,9 +10,13 @@
 
 ## Overview
 
-MetricVerity AI is an open-source, evidence-driven data analytics platform that brings data ingestion, profiling, cleaning, integration, analytical calculations, visualization, business insights, reporting, and automation into a unified workspace.
+MetricVerity AI is an open-source, evidence-driven data analytics platform designed to transform raw, imperfect data into reliable, actionable insights.
 
-Designed for data analysts, business analysts, and organizations, it helps users transform raw data into reliable, actionable insights while maintaining transparency, traceability, and control throughout the analytical lifecycle.
+It brings the entire analytical lifecycle into a unified platform, from data ingestion, profiling, validation, cleaning, transformation, and modelling to analytical calculations, visualization, business insights, reporting, and automation.
+
+Designed for data analysts, business analysts, and organizations, MetricVerity AI goes beyond conventional analytics by preserving original data, enabling controlled transformations, maintaining revision history, and connecting analytical results to supporting evidence.
+
+Its goal is to make data analytics more reliable, transparent, reproducible, and trustworthy.
 
 ## Live application
 
