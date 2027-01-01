@@ -227,4 +227,6 @@ For detailed information, see [Known Limitations](KNOWN_LIMITATIONS.md).
 
 ## License
 
-Licensed under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for upstream attribution and licence terms.
+MetricVerity AI is released under the [MIT License](LICENSE).
+
+Third-party dependencies and their respective licensing terms are documented in [Third-Party Notices](THIRD_PARTY_NOTICES.md).
