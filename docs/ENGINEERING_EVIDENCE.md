@@ -17,13 +17,9 @@
 - **Portable evidence:** In a separate Chrome run, a **118,470,988-byte** SQLite workspace restored in a fresh session. The archive retained captured KPI and formula receipts.
 - **Public workspace flow:** A signed-out browser replay successfully downloaded, reset, and restored a 29-row DataFrame workspace and a 100,001-row SQLite workspace. Those results describe the deployment tested at the time.
 
-## Reproduce the Synthetic Sales reconciliation
+## Reproducibility
 
-1. In **Upload & Connect Data**, choose **Sample Dataset → Synthetic Sales** from the [bundled fixture](../data/synthetic_sales.csv). Confirm replacement if a dataset is already active.
-2. In **Profile & Validate Data**, check that Original has **12 records**, **6 columns**, **3 missing cells**, and **1 duplicate**.
-3. Create a **Working Copy**. In **Clean & Transform Data**, search for **Exact duplicate** and approve removal of source row **5**, which repeats row **4**. The Working Copy retains **11 rows**.
-4. In **Analytics, KPIs & Dashboards → KPI Builder**, generate **SUM** for **Sales Amount** on the Working Copy. The result is **844.00** from **10 contributing values**. On Original, the same calculation gives **964.00** from **11 contributing values**. The removed row contributes **120.00**.
-5. Add the KPI result to a report and inspect its captured revision in **Reports & Export**.
+Recorded data reconciliation and analytical results were verified using controlled datasets and independently calculated reference values. The included test suite and bundled sample datasets support reproducible validation of selected application capabilities.
 
 ## Verification
 
