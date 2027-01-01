@@ -125,13 +125,22 @@ The architecture combines shared application functionality with engine-specific 
 
 For further information, see the [Architecture Documentation](docs/ARCHITECTURE.md).
 
-## Engineering highlights
+## Engineering Verification & Performance Evidence
 
-- **Reproducible reconciliation:** In Synthetic Sales, removing one reviewed duplicate changes the total from **964.00 to 844.00**. The **120.00** difference traces to source row 5.
-- **Bounded large-file processing:** A recorded local Chrome run uploaded **110,520,983 bytes** in acknowledged chunks, activated **120,001 rows**, and matched an independently calculated source checksum. The timing and memory figures apply to the recorded setup.
-- **Revision-linked reporting:** Saved receipts retain the captured revision and analytical evidence, so a report can still be inspected after the underlying workspace changes.
+MetricVerity AI has been evaluated through functional testing, independent calculation comparisons, cross-domain datasets, and large-file processing workflows.
 
-[Measurements and verification](docs/ENGINEERING_EVIDENCE.md)
+| Verification Area | Recorded Evidence |
+|---|---|
+| **Large-File Processing** | Successfully processed a 110,520,983-byte CSV (approximately 105.4 MiB) containing 120,001 records using chunked upload and disk-backed processing. |
+| **Cross-Domain Analytics** | Tested analytical workflows on Retail, Human Resources, and Manufacturing datasets containing up to 100,000 records. |
+| **Calculation Accuracy** | Supported analytical calculations and formula operations evaluated through functional testing and independent reference comparisons for selected benchmarks. |
+| **Dual-Engine Verification** | Supported analytical workflows evaluated across DataFrame and SQLite execution. |
+| **Data Reconciliation** | Verified analytical differences following controlled data corrections against independently calculated expected results. |
+| **Automated Testing** | The included focused test suite recorded 185 passing tests covering selected application functionality. |
+
+These results represent recorded engineering verification under specific test conditions and do not imply unlimited scalability, complete engine parity, or guaranteed hosted performance.
+
+For detailed measurements and reproducibility information, see [Engineering Evidence](docs/ENGINE_EVIDENCE.md).
 
 ## Getting started
 
