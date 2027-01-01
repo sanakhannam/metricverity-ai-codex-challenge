@@ -38,6 +38,10 @@ MetricVerity AI is built around a fundamental belief: an insight is only as trus
 
 Open [MetricVerity AI on Streamlit Community Cloud](https://metricverity-ai.streamlit.app/) to use the hosted application. The [local setup](#run-locally) runs a separate instance on your machine.
 
+### Demo Video
+
+Watch the [MetricVerity AI walkthrough on LinkedIn](https://lnkd.in/p/dErUb7ju) to explore the application in action.
+
 ## Core Capabilities & Application Workspaces
 
 MetricVerity AI organizes the analytical lifecycle into nine interconnected workspaces, enabling users to move from raw data to evidence-backed business insights within a unified platform.
