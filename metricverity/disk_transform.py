@@ -9,9 +9,26 @@ from metricverity.calculated_columns import column_name_error_for
 from metricverity.disk_analysis import comparison_predicate
 from metricverity.formula_custom import evaluate_row, parse_expression
 from metricverity.formulas import STREAMING_SCALARS, numeric_input
-from metricverity.sql_scalar import captured_scalar
+from metricverity.sql_scalar import scalar_definition, validate_scalar_row
 
 OPERATIONS = ("Custom arithmetic", "Conditional value", "Trim text", "Convert to decimal")
+SCALAR_OPERATIONS = ("Broadcast SQL scalar", "Broadcast verified scalar")
+
+
+def scalar_row(spec):
+    args = spec["arguments"]
+    if spec["operation"] == "Broadcast SQL scalar":
+        return scalar_definition(args["capture"])[2]
+    if spec["operation"] == "Broadcast verified scalar":
+        return validate_scalar_row(args.get("source_row_id"))
+    return None
+
+
+def scalar_projection(value, row, status):
+    def project(values, source_id=None):
+        return (value, status) if row is None or source_id == row else ("", "Outside selected scalar row")
+
+    return project
 
 
 def compile_transform(columns, spec):
@@ -42,10 +59,10 @@ def compile_transform(columns, spec):
 
     if operation == "Broadcast SQL scalar" and set(args) == {"column", "capture"}:
         index(args["column"])
-        _, amount = captured_scalar(args["capture"])
-        return lambda values: (format(amount, "f"), "Broadcast from captured SQL scalar")
+        _, amount, row = scalar_definition(args["capture"])
+        return scalar_projection(format(amount, "f"), row, "Included" if row is not None else "Broadcast from captured SQL scalar")
 
-    if operation == "Broadcast verified scalar" and set(args) == {"value", "measure", "recipe", "conditions"}:
+    if operation == "Broadcast verified scalar" and set(args) - {"source_row_id"} == {"value", "measure", "recipe", "conditions"}:
         index(args["measure"])
         if (not isinstance(args["recipe"], str) or args["recipe"] not in STREAMING_SCALARS
                 or not isinstance(args["value"], str) or len(args["value"]) > 200
@@ -63,7 +80,7 @@ def compile_transform(columns, spec):
             raise ValueError("Invalid verified scalar value.") from None
         if not amount.is_finite():
             raise ValueError("Invalid verified scalar value.")
-        return lambda values: (args["value"], "Included")
+        return scalar_projection(args["value"], validate_scalar_row(args.get("source_row_id")), "Included")
 
     if operation == "Custom arithmetic" and set(args) == {"expression", "bindings"}:
         if not isinstance(args["expression"], str) or not isinstance(args["bindings"], dict):
@@ -102,9 +119,11 @@ def compile_transform(columns, spec):
 
 def preview_transform(reader, spec, *, evidence=None):
     apply = compile_transform(reader.info.columns, spec)
+    if spec["operation"] not in ("Captured aligned values", *SCALAR_OPERATIONS):
+        apply = _ignore_source_id(apply)
     counts, preview = Counter(), []
     for record in reader.iter_records():
-        value, status = apply(record.values)
+        value, status = apply(record.values, record.source_id)
         counts[status] += 1
         row = {"Source Row ID": record.source_id, "Result": value, "Input status": status}
         if len(preview) < 25:
@@ -127,7 +146,7 @@ def bound_transforms(db, base_columns, revision, fork):
     for _, definition in revision_transforms(db, revision, fork):
         spec = json.loads(definition)
         apply = compile_transform(columns, spec)
-        if spec["operation"] != "Captured aligned values":
+        if spec["operation"] not in ("Captured aligned values", *SCALAR_OPERATIONS):
             apply = _ignore_source_id(apply)
         operations.append(apply)
         columns += (spec["name"],)

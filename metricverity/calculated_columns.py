@@ -8,7 +8,7 @@ from metricverity.aligned_columns import decode_aligned
 from metricverity.formula_custom import calculate_custom, parse_expression
 from metricverity.formula_library import ENGINE_TEMPLATES, GROUP_KEYS, SCALAR_KEYS
 from metricverity.formulas import FormulaInputs, FormulaResult, calculate
-from metricverity.sql_scalar import captured_scalar
+from metricverity.sql_scalar import scalar_definition
 
 
 ROW_TEMPLATES = frozenset({"profit", "loss", "margin", "roi", "change", "rank", "running", "moving",
@@ -29,7 +29,8 @@ class Calculation:
         if self.key == "custom":
             return self.custom
         if self.key == "captured_sql_scalar":
-            return captured_scalar(self.custom)[0]
+            expression, _, row = scalar_definition(self.custom)
+            return f"{expression}, applied only to source row {row}" if row is not None else expression
         if self.key == "captured_aligned":
             return decode_aligned(self.custom)[0]
         expression = ENGINE_TEMPLATES[self.key].expression
@@ -47,6 +48,8 @@ class Calculation:
 
     @property
     def bindings(self):
+        if self.key == "captured_sql_scalar" and len(self.columns) > 1:
+            return {f"Input field {index}": column for index, column in enumerate(self.columns, 1)}
         if self.key in {"captured_sql_scalar", "captured_aligned"}:
             return {"Input field": self.columns[0]} if len(self.columns) == 1 else {}
         roles = parse_expression(self.custom).aliases if self.key == "custom" else ENGINE_TEMPLATES[self.key].roles
@@ -57,8 +60,16 @@ class Calculation:
     def evaluate(self, frame):
         if any(column not in frame for column in self.columns):
             raise ValueError("The editable destination does not contain all mapped input columns.")
-        if self.key == "captured_sql_scalar" and self.mode == "broadcast" and len(self.columns) == 1:
-            _, amount = captured_scalar(self.custom)
+        if self.key == "captured_sql_scalar" and self.mode == "broadcast" and self.columns:
+            _, amount, row = scalar_definition(self.custom)
+            if row is not None:
+                values = pd.Series("", index=frame.index, dtype=object)
+                values[:] = None
+                statuses = pd.Series("Outside selected scalar row", index=frame.index, dtype=object)
+                if row in frame.index:
+                    values.at[row] = amount
+                    statuses.at[row] = "Included"
+                return FormulaResult(values, statuses, summary=amount)
             return FormulaResult(pd.Series(amount, index=frame.index, dtype=object),
                                  pd.Series("Broadcast from captured scalar", index=frame.index, dtype=object),
                                  summary=amount)

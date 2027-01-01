@@ -40,7 +40,7 @@ def restore_upload():
 
 
 @st.cache_resource(scope="session", show_spinner=False, on_release=ExitStack.close)
-def download_lease():
+def download_lease(scope):
     return ExitStack()
 
 
@@ -199,10 +199,11 @@ def disk_workspace_is_dirty(source):
 
 
 def _prepare_download(path, name):
-    lease = download_lease()
+    lease = download_lease("workspace-archive")
     lease.close()
     link, revoke = issue(path, name)
-    lease.callback(revoke)
+    if link:
+        lease.callback(revoke)
     st.session_state["disk-download-link"] = link
 
 

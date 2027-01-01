@@ -9,16 +9,14 @@ from tempfile import TemporaryDirectory
 
 import streamlit as st
 
-from metricverity.analytics_builder_ui import builder_heading, clear_draft
-from metricverity.analytics_ui import chart_controls
-from metricverity.automation_recipes import Component
-from metricverity.chart_appearance_ui import colour_overrides
+from metricverity.analytics_builder_ui import builder_actions_row, builder_heading, clear_draft
+from metricverity.analytics_ui import asset_downloads, chart_controls
+from metricverity.automation_recipes import Component, MAX_COMPONENTS
 from metricverity.disk_evidence_ui import add_report
 from metricverity.analytics import AGGREGATIONS, CATALOGUE, Recipe, revision_scan
 from metricverity.analytics_charts import Style, build_chart
 from metricverity.dataset_viewer import page_controls
-from metricverity.disk_analysis import CONDITIONS, Condition
-from metricverity.disk_visualization import CHARTS, MODES, ORDERS, SHARE_CHARTS, GroupIndex, Visualization, guidance
+from metricverity.disk_visualization import CHARTS, SERIES_CHARTS, SHARE_CHARTS, TREND_CHARTS, GroupIndex, Visualization, guidance
 from metricverity.disk_workspace_ui import download_lease
 from metricverity.formula_library import TEMPLATES
 from metricverity.formulas import STREAMING_SCALARS
@@ -53,7 +51,7 @@ class ChartPage:
     points: tuple
 
 
-def general_visualization(source, role, revision, columns):
+def general_visualization(source, role, revision, columns, *, formats, primary=None, anchor=None):
     with st.container(border=True, key="workspace-card-visualization-builder"):
         lease = visualization_lease(source.identity)
         state = st.session_state
@@ -71,42 +69,32 @@ def general_visualization(source, role, revision, columns):
         chart_categories = {label: tuple(kind for kind in kinds if kind in CHARTS)
                             for label, kinds in CATALOGUE.items() if any(kind in CHARTS for kind in kinds)}
         family = category_slot.selectbox("Visualization Category", tuple(chart_categories), key=f"{draft}:category-group")
-        kind = kind_slot.selectbox("Chart type", chart_categories[family], key=f"{draft}:kind:{family}")
+        kind = kind_slot.selectbox("Chart Type", chart_categories[family], key=f"{draft}:kind:{family}")
         operations = ("sum", "count") if kind.startswith("Stacked") or kind in SHARE_CHARTS else tuple(
             item for item in AGGREGATIONS if item in STREAMING_SCALARS
-        )
-        operation = st.selectbox("Chart aggregation", operations, format_func=AGGREGATIONS.get,
-                                 key=f"{draft}:aggregation:{kind}")
-        try:
-            with source.owner.reader(role, revision=revision) as reader:
-                fields = reader.profile()["schema"]
-        except (ValueError, sqlite3.Error) as error:
-            st.warning(str(error) if isinstance(error, ValueError) else "The revision schema could not be opened.")
-            return
-        measures = columns if operation in {"count", "distinct"} else tuple(
-            name for name in columns if fields[name].formats.keys() & {"Integer", "Decimal", "Zero-padded digits"}
         )
         horizontal = kind.endswith("Bar")
         axis_labels = kind not in (*SHARE_CHARTS, "Data Table")
         category_label = f"Category dimension / {'Y' if horizontal else 'X'}-axis" if axis_labels else "Category dimension"
         measure_label = f"Chart measure / {'X' if horizontal else 'Y'}-axis" if axis_labels else "Chart measure"
-        category = st.selectbox(category_label, ("", *columns), format_func=lambda item: item or "Choose a column",
+        temporal = kind in TREND_CHARTS
+        dimensions = tuple(name for name in columns if "Date" in formats[name]) if temporal else columns
+        dimension_slot, measure_slot = st.columns(2)
+        operation_slot, title_slot = st.columns(2)
+        operation = operation_slot.selectbox("Chart Aggregation", operations, format_func=AGGREGATIONS.get,
+                                             key=f"{draft}:aggregation:{kind}")
+        measures = columns if operation in {"count", "distinct"} else tuple(
+            name for name in columns if set(formats[name]) & {"Integer", "Decimal", "Zero-padded digits"}
+        )
+        category = dimension_slot.selectbox("Date / X-axis" if temporal else category_label, ("", *dimensions),
+                                format_func=lambda item: item or "Choose a column",
                                 key=f"{draft}:dimension")
-        supports_series = kind.startswith(("Grouped", "Stacked")) or kind == "Data Table"
+        supports_series = kind in SERIES_CHARTS or kind == "Data Table"
         series = st.selectbox("Series", ("", *(name for name in columns if name != category)),
                               format_func=lambda item: item or "Choose a column", key=f"{draft}:series:{kind}") if supports_series else ""
-        measure = st.selectbox(measure_label, measures, index=None, placeholder="Choose a measure",
-                               key=f"{draft}:measure:{operation}")
-        name = st.text_input("Visualization title", max_chars=120, key=f"{draft}:title")
-        filters = []
-        with st.expander("Visualization filters"):
-            for index in (1, 2):
-                left, middle, right = st.columns(3)
-                column = left.selectbox(f"Chart filter {index} column", ("", *columns), format_func=lambda name: name or "None", key=f"{draft}:filter-field:{index}")
-                operator = middle.selectbox(f"Chart filter {index} condition", CONDITIONS, key=f"{draft}:filter-operator:{index}")
-                value = right.text_input(f"Chart filter {index} value", max_chars=500, key=f"{draft}:filter-value:{index}")
-                if column:
-                    filters.append(Condition(column, operator, value))
+        measure = measure_slot.selectbox(measure_label, measures, index=None, placeholder="Choose a measure",
+                                         key=f"{draft}:measure:{operation}")
+        name = title_slot.text_input("Visualization Title", max_chars=120, key=f"{draft}:title")
         suggestion = guidance(kind, category, series, operation)
         if suggestion:
             st.caption(suggestion)
@@ -114,62 +102,42 @@ def general_visualization(source, role, revision, columns):
             st.info("Choose COUNT or DISTINCT COUNT for text, or select a revision with a usable plain-decimal measure.")
         elif not measure:
             st.caption("Choose the measure to aggregate for each category or series.")
-        if st.button("Generate Visualization", type="primary", disabled=bool(suggestion) or not measure):
-            recipe = Recipe(name.strip() or f"{AGGREGATIONS[operation]} · {measure}", operation, measure, category, series)
+        generate, add, report = builder_actions_row("visualization")
+        if generate.button("Generate Visualization", type="primary", disabled=bool(suggestion) or not measure,
+                           width="stretch"):
+            recipe = Recipe(name.strip() or f"{AGGREGATIONS[operation]} · {measure}", operation, measure, category,
+                            series, temporal=temporal)
             candidate = GroupIndex()
             try:
                 with st.spinner("Aggregating the complete selected revision…"):
                     with source.owner.reader(role, revision=revision, include_profile=False) as reader:
                         spec = Visualization(source.identity, role, int(reader.info.revision), kind, recipe,
-                                             tuple(filters), reader.info.source_records)
-                        candidate.build(revision_scan(reader, recipe, filters))
+                                             (), reader.info.source_records)
+                        candidate.build(revision_scan(reader, recipe))
                 lease.publish(spec, candidate)
+                state.pop("disk-standalone-chart:page", None)
                 st.session_state.pop("disk-visualization-download", None)
             except (ValueError, OSError, sqlite3.Error) as error:
                 candidate.close()
                 st.error(str(error) if isinstance(error, ValueError) else "The complete result could not be prepared.")
         if lease.spec is not None and (lease.spec.role, lease.spec.revision) == (role, int(revision)):
-            _display(source, lease.spec, lease.index, customize=True)
+            _display(source, lease.spec, lease.index, primary=primary, anchor=anchor, actions=(add, report))
+        else:
+            add.button("Add to Dashboard", key="disk-chart:dashboard", disabled=True, width="stretch")
+            report.button("Add Visualization to Report", disabled=True, width="stretch")
 
 
-def _display(source, spec, index, *, customize=False):
+def _display(source, spec, index, *, primary, anchor, actions):
     recipe, summary = spec.recipe, index.summary
-    st.text(f"{spec.kind} · {recipe.name} · {VERSIONS[spec.role]} · Revision {spec.revision}")
-    st.caption(TEMPLATES[recipe.operation].expression)
-    for slot, (label, count) in zip(st.columns(5), (
-        ("Source records", spec.source_records), ("Version records", summary.records),
-        ("Analyzed records", summary.included), ("Filtered out", summary.records - summary.matched),
-        ("Total groups", summary.groups),
-    )):
-        slot.metric(label, f"{count:,}")
-    if recipe.group:
-        st.caption(f"{index.categories:,} unique categories. Each group is a category and series pair.")
-    if spec.conditions:
-        st.text("Analytical filters · " + " · ".join(f"{item.column} {item.operator} {item.value}".rstrip() for item in spec.conditions))
-    if summary.exclusions:
-        st.caption("Excluded after filtering · " + " · ".join(
-            f"{label}: {count:,}" for label, count in sorted(summary.exclusions.items())))
-    mode = st.selectbox("Group display", MODES, key="disk-chart-display-mode")
-    top_n = st.number_input("Number of ranked groups", min_value=1, max_value=max(1, summary.groups),
-                           value=min(25, max(1, summary.groups)), step=1, key="disk-chart-top-n") if mode != "All groups" else 25
-    order = tuple(ORDERS)
-    sort = st.selectbox("Group sort", order, index=MODES.index(mode), key=f"disk-group-sort:{mode}")
-    search = st.text_input("Search groups", max_chars=256, key="disk-chart-search")
-    exact = st.text_input("Go to exact category", max_chars=32767, key="disk-chart-exact")
-    display_key = sha256(json.dumps([repr(spec), mode, top_n, sort, search, exact]).encode()).hexdigest()[:20]
-    key = f"disk-chart-page:{display_key}"
-    requested = st.session_state.get(f"{key}:page", 1)
-    page = index.page(mode=mode, top_n=top_n, sort=sort, search=search, exact=exact, position=requested)
-    st.caption(f"Showing groups {page.first:,}–{page.last:,} of {page.records:,} display matches · "
-               f"Page {page.page:,} of {page.pages:,} · {len(page.points):,} displayed groups")
-    st.caption("Ranking uses all groups in the analytical scope. Group search and navigation affect display only.")
+    key = "disk-standalone-chart"
+    page = index.page(position=st.session_state.get(f"{key}:page", 1))
     colour_key = "disk-chart-appearance:" + sha256(repr((source.identity, spec.key)).encode()).hexdigest()
     style = st.session_state.get(colour_key)
     if style is None:
         style = Style(colour=COLOURS[DISPLAY.get()["colour"]],
                       label_position="Best Fit" if spec.kind in SHARE_CHARTS else "None")
         conditions = [asdict(item) for item in spec.conditions]
-        for receipt in (() if customize and st.session_state.get("disk-chart-cleared") else
+        for receipt in (() if st.session_state.get("disk-chart-cleared") else
                         reversed(tuple(source.owner.evidence.receipts.values()))):
             if (receipt.role, receipt.revision, receipt.scope.get("visualization")) != (spec.role, spec.revision, spec.kind):
                 continue
@@ -190,40 +158,66 @@ def _display(source, spec, index, *, customize=False):
         except ValueError as error:
             st.warning(str(error))
             share_available = False
+    points = ()
     if page.points:
-        page_controls(key, page.page, page.pages)
-        if recipe.group and (page.records != summary.groups or len(page.points) != summary.groups):
-            st.caption("Only the category and series pairs shown in this view contribute bars to this chart page.")
-        if spec.kind != "Data Table" and share_available:
+        chart_area = st.container()
+        if page.pages > 1:
+            page_controls(key, page.page, page.pages, compact=True)
+        if spec.kind == "Data Table":
+            with chart_area:
+                st.dataframe([
+                    {recipe.dimension: category, **({recipe.group: series} if recipe.group else {}),
+                     "Exact result": format(value, "f")}
+                    for category, value, series, _ in page.points
+                ], hide_index=True)
+        elif share_available:
             try:
                 if spec.kind in SHARE_CHARTS:
-                    points, hidden = index.share_points(page)
-                    st.caption(f"Shares use all {summary.groups:,} analytical groups. "
-                               f"{hidden:,} groups outside this display are combined when their total is positive.")
+                    points, _ = index.share_points(page)
                 else:
-                    points = tuple((x, value, series, None) for x, value, series, _ in page.points)
+                    displayed = sorted(page.points) if recipe.temporal else page.points
+                    points = tuple((x, value, series, None) for x, value, series, _ in displayed)
                 projection = ChartPage(recipe, points)
-                if customize:
-                    component = Component(colour_key, projection, (), spec.kind, style)
-                    style = chart_controls(component, display_scoped=True).style
-                else:
-                    style = colour_overrides(style, spec.kind, recipe, points, colour_key, display_scoped=True)
+                component = Component(colour_key, projection, (), spec.kind, style)
+                style = chart_controls(component, display_scoped=True).style
                 st.session_state[colour_key] = style
-                chart = build_chart(spec.kind, projection, style)
-                st.plotly_chart(chart, key=f"disk-chart:{display_key}", width="stretch")
+                with chart_area:
+                    st.plotly_chart(build_chart(spec.kind, projection, style), key=colour_key, width="stretch")
             except ValueError as error:
                 st.warning(str(error))
-        st.dataframe([
-            {recipe.dimension: category, **({recipe.group: series} if recipe.group else {}),
-             "Exact result": format(value, "f"), "Analyzed records": analyzed}
-            for category, value, series, analyzed in page.points
-        ], hide_index=True)
+        with st.expander("View Analysis"):
+            st.text(TEMPLATES[recipe.operation].expression)
+            st.caption(TEMPLATES[recipe.operation].explanation)
+            if spec.conditions:
+                st.caption("Captured filters · " + " · ".join(
+                    f"{item.column} {item.operator} {item.value}".rstrip() for item in spec.conditions))
+            if spec.kind in SHARE_CHARTS:
+                st.caption("Shares use all eligible analytical groups.")
     else:
-        st.info("No groups match this display or there are no usable inputs.")
-    if st.button("Add visualization to Report", disabled=not share_available or not summary.included):
+        st.info("No usable inputs for this visualization.")
+    add, report = actions
+    from metricverity.disk_dashboard_ui import add_dashboard_component
+
+    dashboard = st.session_state["analytics-dashboard"]
+    if add.button("Add to Dashboard", key="disk-chart:dashboard",
+                  disabled=not share_available or not summary.included or len(dashboard.components) >= MAX_COMPONENTS,
+                  width="stretch"):
+        add_dashboard_component(source, spec.role, spec.revision, recipe, spec.conditions, spec.kind, style)
+    if page.points and share_available:
+        from metricverity.report_document import visualization_files
+
+        downloads = st.popover("Download", key="disk-visualization-images", on_change="rerun")
+        if downloads.open:
+            with downloads:
+                if points:
+                    payload = {"chart_type": spec.kind, "name": style.title or recipe.name,
+                               "recipe": asdict(recipe), "observations": points, "style": asdict(style)}
+                    asset_downloads(visualization_files(payload), "disk-visualization-assets")
+                _evidence(source, spec, "visualization")
+    if report.button("Add Visualization to Report", disabled=not share_available or not summary.included, width="stretch"):
         add_report(source, title=_report_label(spec.key), section="General Visualization", role=spec.role,
-                   revision=spec.revision, recipe=spec.recipe, conditions=spec.conditions, kind=spec.kind, presentation=asdict(style))
-    _evidence(source, spec, "visualization")
+                   revision=spec.revision, recipe=spec.recipe, conditions=spec.conditions, kind=spec.kind,
+                   presentation=asdict(style), primary=primary, anchor=anchor)
 
 
 def _evidence(source, spec, scope):
@@ -231,7 +225,7 @@ def _evidence(source, spec, scope):
     if st.button("Prepare complete visualization evidence", key=f"{scope}:prepare"):
         st.session_state.pop(link_key, None)
         try:
-            lease = download_lease()
+            lease = download_lease("visualization")
             lease.close()
             with TemporaryDirectory(prefix="metricverity-visualization-evidence-") as temp:
                 path = Path(temp) / "evidence"
@@ -239,7 +233,8 @@ def _evidence(source, spec, scope):
                     with path.open("x", encoding="utf-8") as output:
                         revision_scan(reader, spec.recipe, spec.conditions).write_evidence(output, spec.recipe, visualization=spec.kind)
                 link, revoke = issue(path, safe_filename(f"{spec.recipe.name}-revision-{spec.revision}", "jsonl"))
-                lease.callback(revoke)
+                if link:
+                    lease.callback(revoke)
                 st.session_state[link_key] = (spec, link)
         except (OSError, ValueError, sqlite3.Error):
             st.error("The complete visualization evidence could not be prepared.")

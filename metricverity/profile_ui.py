@@ -139,6 +139,7 @@ def profile_workspace(source, name):
         st.info(STALE_READ)
         return
     frame = dataset.frame
+    frame_key = dataset.raw.snapshot_id, dataset.version.version_id, dataset.data_revision
     mapping = confirmed_columns(state, frame.columns)
     read = profile_read(state, dataset)
     receipt, notice, stage_id = _read_profile(read)
@@ -158,15 +159,27 @@ def profile_workspace(source, name):
         if receipt:
             missing, duplicates = (receipt["quality"][key] for key in ("missing", "duplicates"))
         else:
-            profile = profile_columns(frame)
-            missing = profile["Missing cells"].sum() if frame.size else None
-            duplicates = frame.duplicated().sum() if frame.size else None
+            cached = state.get("frame-profile-data")
+            if cached is None or cached[0] != frame_key:
+                profile = profile_columns(frame)
+                cached = (frame_key, profile["Missing cells"].sum() if frame.size else None,
+                          frame.duplicated().sum() if frame.size else None)
+                state["frame-profile-data"] = cached
+            _, missing, duplicates = cached
         _profile_metrics(len(frame), len(frame.columns), missing, duplicates)
         validity_slot = st.empty()
 
     raw = dataset.raw.frame()
     analytical = dict(read.mapping)
-    fields = receipt["schema"] if receipt else infer_schema(frame, validation_rules(raw, analytical))
+    def baseline_fields(bindings):
+        key = frame_key, tuple(sorted(bindings.items()))
+        cached = state.get("frame-profile-schema")
+        if cached is None or cached[0] != key:
+            cached = key, infer_schema(frame, validation_rules(raw, bindings))
+            state["frame-profile-schema"] = cached
+        return cached[1]
+
+    fields = receipt["schema"] if receipt else baseline_fields(analytical)
     with st.container(border=True, key="workspace-card-profile-schema"):
         st.subheader("Column Profile")
         column_table = st.empty()
@@ -179,7 +192,7 @@ def profile_workspace(source, name):
         receipt, notice, stage_id = _read_profile(read)
         if not can_publish(read, stage_id):
             receipt, notice = None, STAGE_UNAVAILABLE
-        fields = receipt["schema"] if receipt else infer_schema(frame, validation_rules(raw, confirmed_roles))
+        fields = receipt["schema"] if receipt else baseline_fields(confirmed_roles)
     if not can_publish(read):
         st.info(STALE_READ)
         return

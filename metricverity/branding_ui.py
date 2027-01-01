@@ -244,6 +244,11 @@ MODE .stApp {
     --mv-border: #465e72;
     --mv-primary: #60ccc5;
     --mv-source-selected: var(--mv-dark-selected);
+    --mv-component-text: var(--mv-dark-text);
+    --mv-component-surface: var(--mv-dark-control);
+    --mv-component-background: var(--mv-dark-surface);
+    --mv-component-border: var(--mv-dark-border);
+    --mv-component-focus: var(--mv-dark-focus);
     color: var(--mv-dark-text);
 }
 MODE :is([data-testid="stMain"], [data-testid="stDialog"], [data-testid="stPopoverBody"],
@@ -296,6 +301,16 @@ MODE :is([data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"
     color: var(--mv-dark-text);
     border-color: var(--mv-dark-border);
 }
+MODE [data-testid="stExpander"] :is(details, summary, [data-testid="stExpanderDetails"]) {
+    color: var(--mv-dark-text);
+    background: var(--mv-dark-surface);
+    border-color: var(--mv-dark-border);
+}
+MODE [data-testid="stExpander"] summary:hover { background: var(--mv-dark-hover); }
+MODE [data-testid="stExpander"] summary:focus-visible {
+    outline: 2px solid var(--mv-dark-focus);
+    outline-offset: -2px;
+}
 MODE :is([data-testid="stMain"], [data-testid="stDialog"], [data-testid="stPopoverBody"],
          [data-testid="stPopoverContent"]) :is(button[kind^="secondary"], button[kind="tertiary"],
          button[data-testid^="stBaseButton-secondary"], button[role="tab"], button[role="radio"]) {
@@ -339,15 +354,17 @@ MODE :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"], [data-testi
          [data-testid="stTextArea"], [data-testid="stNumberInput"], [data-testid="stTimeInput"])
      :is(input,textarea,[role="combobox"],[data-rac][role="group"],[data-rac][role="button"],
          [data-rac]:has(> [role="combobox"])) {
-    background-color: #21384b; color: #eef6fc; border-color: #587287;
+    background-color: var(--mv-dark-control); color: var(--mv-dark-text); border-color: var(--mv-dark-border);
 }
 MODE :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) :is([role="combobox"] *,svg) {
-    color: #eef6fc;
+    color: var(--mv-dark-text);
 }
 MODE :is([data-rac][data-trigger="ComboBox"],[data-rac][data-trigger="Select"],[data-rac][role="listbox"],
-         [data-testid="stTooltipContent"],[role="tooltip"]) { background-color: #21384b; color: #eef6fc; }
+         [data-testid="stTooltipContent"],[role="tooltip"]) {
+    background-color: var(--mv-dark-control); color: var(--mv-dark-text);
+}
 MODE [role="option"]:is([data-focused],[data-hovered],[data-pressed],[aria-selected="true"]) {
-    background-color: #315369; color: #fff;
+    background-color: var(--mv-dark-hover); color: var(--mv-dark-text);
 }
 MODE :is(input,textarea,[role="combobox"],[role="option"]):is(:disabled,[aria-disabled="true"],[data-disabled]) {
     background-color: #283d50; color: #b6cad9; opacity: 1;
@@ -359,10 +376,10 @@ MODE :is([data-testid="stCodeBlock"],[data-testid="stCodeBlock"] pre,
          [data-testid="stMarkdownContainer"] :not(pre) > code) { background: #21384b; color: #eef6fc; }
 MODE [data-testid="stCodeBlock"] code * { color: #eef6fc !important; }
 MODE .mv-model-canvas {
-    --mv-model-surface: #192e41;
-    --mv-model-text: #eef6fc;
-    --mv-model-separator: #465e72;
-    --mv-model-connector: #a7fff0;
+    --mv-model-surface: var(--mv-dark-surface);
+    --mv-model-text: var(--mv-dark-text);
+    --mv-model-separator: var(--mv-border);
+    --mv-model-connector: var(--mv-dark-focus);
 }
 MODE [data-testid="stPlotlyChart"] .hoverlayer .hovertext path { fill: var(--mv-dark-control) !important; }
 MODE [data-testid="stPlotlyChart"] .hoverlayer .hovertext text { fill: var(--mv-dark-text) !important; }

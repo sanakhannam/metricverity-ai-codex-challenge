@@ -28,6 +28,8 @@ from metricverity.formula_ui import (
 )
 from metricverity.formulas import FormulaInputs, calculate, has_formula_result
 from metricverity.formula_studio_ui import ACTIONS, apply_formula_mutation, formula_source_version, formula_action_slots, formula_category, formula_heading, frame_column_history, pending_controls
+from metricverity.formula_studio_ui import scalar_scope
+from metricverity.result_columns_ui import scalar_payload
 from metricverity.ingestion import FileInputError
 from metricverity.navigation import LABELS
 from metricverity.disk_relationship_ui import adopt_model_reference, column_values, connect_public_reference, legacy_references, reference_uploader
@@ -200,7 +202,7 @@ def make_column_destination(draft):
     draft["version"] = WORKING
 
 
-def save_column(calculation, table, draft, context, source_version):
+def save_column(calculation, table, draft, context, source_version, *, scalar_value=None, technology=None):
     scope = context
     st.markdown("#### Add New Column")
     state = st.session_state
@@ -219,7 +221,7 @@ def save_column(calculation, table, draft, context, source_version):
                          key=f"{scope}:column-name")
     draft["name"] = name
     saved = review.calculated_columns().get(draft.get("saved"))
-    if saved is not None and saved.calculated.formula == calculation:
+    if saved is not None and saved.calculated.formula == draft.get("saved-formula", calculation):
         approval = saved.calculated
         processed = len(approval.values) + sum(
             reason != "Excluded by review" for reason in approval.exclusions.values()
@@ -242,9 +244,12 @@ def save_column(calculation, table, draft, context, source_version):
         error = f"This calculation is already applied as {existing}."
     if error:
         st.warning(error)
-    if calculation.mode == "broadcast":
-        st.caption("The scalar is recalculated on the editable destination, then assigned to every retained row.")
-        approved = st.checkbox("Broadcast this result to every retained row", key=f"{scope}:broadcast")
+    captured = resolve_dataset(state, source_version)
+    scalar = calculation.mode == "broadcast"
+    if scalar:
+        approved, row = scalar_scope(captured.raw, source_version, captured.data_revision,
+                                     f"{scope}:{captured.data_revision}")
+        approved = approved and scalar_value is not None
     else:
         approved = True
         if calculation.mode == "group":
@@ -252,17 +257,26 @@ def save_column(calculation, table, draft, context, source_version):
                        "Unmatched or undefined keys remain blank.")
     if st.button("Add Column to the Table", type="primary", key=f"{scope}:save-column",
                  disabled=bool(error) or not approved):
+        applied_formula = calculation
+        if scalar:
+            try:
+                payload = scalar_payload(calculation.expression, technology, scalar_value, captured.data_revision, row)
+                applied_formula = Calculation("captured_sql_scalar", calculation.columns, payload, mode="broadcast")
+            except ValueError as error:
+                st.error(str(error))
+                return
+
         def apply(destination, expected):
             versions = state["dataset_versions"]
             approved_review = versions.original_review if destination == "Original" else state["cleaning_review"]
             destination_raw = versions.raw.frame() if destination == "Original" else versions.fork_frame()
-            approved_review.approve_column(destination_raw, calculation, name, dataset=approved_review.dataset,
+            approved_review.approve_column(destination_raw, applied_formula, name, dataset=approved_review.dataset,
                                            revision=len(approved_review.history), approved=approved)
             draft["saved"] = name.strip()
+            draft["saved-formula"] = applied_formula
             draft["version"] = ORIGINAL if destination == "Original" else WORKING
             st.session_state["integration-stage"] = (context, resolve_dataset(state, source_version).audit_sequence, "column")
 
-        captured = resolve_dataset(state, source_version)
         apply_formula_mutation(source_version, captured.data_revision, apply, destination=role,
                                cancel=lambda: state.pop("integration-stage", None))
 
@@ -470,7 +484,8 @@ def operations(source, raw, working, mapping, review, tables, active_table, vers
     if view == "column" and column_ready:
         drafts = state.setdefault("integration-drafts", {})
         draft = drafts.setdefault(context, {"version": WORKING if version == "Cleaned" else ORIGINAL, "name": label})
-        save_column(calculation, active_table, draft, context, version)
+        save_column(calculation, active_table, draft, context, version,
+                    scalar_value=result.summary, technology=technology)
     elif usable and calculation is None:
         st.caption("Create New Table is unavailable for standalone results.")
     if view == "preview" and key == "custom" and usable:
@@ -517,6 +532,7 @@ def modelling_workspace(source, raw, mapping, review, *, dataset_name, samples, 
     for index, (reference, frame) in enumerate(live_references.values(), 1):
         tables[f"{reference_name(reference, table_label(reference, dataset_name))} (reference {index})"] = frame
     connect = partial(connect_reference, source, references, samples, load_sample, dataset_name)
+    studio = st.container(border=True, key="workspace-card-integration")
     with st.container(border=True, key="workspace-card-connected"):
         st.subheader("Connected Tables", anchor=False)
         if notice := state.pop("integration-reference-notice", None):
@@ -524,7 +540,7 @@ def modelling_workspace(source, raw, mapping, review, *, dataset_name, samples, 
         connected_tables(source, WORKING if version == "Cleaned" else ORIGINAL, references, dataset_name)
         connect()
         derived_table_history()
-    with st.container(border=True, key="workspace-card-integration"):
+    with studio:
         heading = formula_heading()
         manage_calculated_columns(state["dataset_versions"].original_review if version == "Original" else review)
         operations(source, raw, working, mapping, review, tables, active_table, version, connect, heading)

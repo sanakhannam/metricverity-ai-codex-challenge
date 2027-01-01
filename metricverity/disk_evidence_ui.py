@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from dataclasses import asdict
 
 import streamlit as st
 
@@ -10,15 +11,31 @@ from metricverity.report_exports import safe_filename
 from metricverity.workspace_download import issue
 
 
-def add_report(source, *, title, section, role, revision, recipe, conditions, kind=None, presentation=None):
+def add_report(source, *, title, section, role, revision, recipe, conditions, kind=None, presentation=None,
+               primary=None, anchor=None):
     versions = st.session_state["dataset_versions"]
     version = versions.original if role == "Original" else versions.working
-    store = source.owner.evidence
+    store = (source if primary is None else primary).owner.evidence
     def save():
         before = len(store.receipts)
-        store.save(source, title=title, section=section, role=role, revision=revision,
-                   version_id=version.version_id, recipe=recipe, conditions=conditions, kind=kind,
-                   presentation=presentation)
+        if primary is None or primary is source:
+            store.save(source, title=title, section=section, role=role, revision=revision,
+                       version_id=version.version_id, recipe=recipe, conditions=conditions, kind=kind,
+                       presentation=presentation)
+        else:
+            from metricverity.analytics import revision_scan
+
+            def generate(output):
+                with source.owner.reader(role, revision=revision, include_profile=False) as reader:
+                    revision_scan(reader, recipe, conditions).write_evidence(output, recipe, visualization=kind)
+
+            anchor_role, anchor_revision, anchor_version = anchor
+            store.save_stream(generate, title=title, section=section, role=anchor_role,
+                              revision=anchor_revision, version_id=anchor_version, calculation=asdict(recipe),
+                              scope={"source_table": source.identity[1], "source_sha256": source.identity[2],
+                                     "source_role": role, "source_revision": revision,
+                                     "conditions": [asdict(item) for item in conditions], "visualization": kind,
+                                     "presentation": presentation or {}})
         return len(store.receipts) > before
 
     save_with_feedback(save)
@@ -47,7 +64,7 @@ def saved_evidence(source):
         download = individual.button("Prepare saved evidence download")
         all_reports = pack.button("Prepare saved Evidence Pack")
         if download or all_reports:
-            lease = download_lease()
+            lease = download_lease("evidence")
             lease.close()
             st.session_state.pop("disk-evidence-link", None)
             try:
@@ -58,7 +75,8 @@ def saved_evidence(source):
                         link, revoke = issue(path, "metricverity-evidence.zip")
                 else:
                     link, revoke = issue(store.path(key), safe_filename(receipt.title, "jsonl"))
-                lease.callback(revoke)
+                if link:
+                    lease.callback(revoke)
                 st.session_state["disk-evidence-link"] = source.identity, key, link, all_reports
             except (OSError, ValueError):
                 st.error("The saved evidence download could not be prepared.")

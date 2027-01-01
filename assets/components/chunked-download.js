@@ -1,6 +1,6 @@
 const transfers = new WeakMap();
 
-export default async function ({ data, parentElement, setTriggerValue }) {
+export default function ({ data, parentElement, setTriggerValue }) {
     const save = parentElement.querySelector("[data-save]");
     const cancel = parentElement.querySelector("[data-cancel]");
     const status = parentElement.querySelector("[role=status]");
@@ -33,7 +33,7 @@ export default async function ({ data, parentElement, setTriggerValue }) {
         status.textContent = `This file is ${data.size.toLocaleString()} bytes. This browser can download up to 32 MiB here. Use a browser with direct-to-disk saving or the local launcher.`;
     }
     if (data.status) {
-        if (!state.cancelled) await stop(data.status, false);
+        if (!state.cancelled) void stop(data.status, false);
         return;
     }
     save.onclick = async () => {
@@ -53,7 +53,7 @@ export default async function ({ data, parentElement, setTriggerValue }) {
                     }
                 }
                 if (state.cancelled) {
-                    await state.writer.abort();
+                    if (state.writer) await state.writer.abort();
                     return;
                 }
             }
@@ -62,46 +62,55 @@ export default async function ({ data, parentElement, setTriggerValue }) {
             await stop("The file could not be opened for saving. Prepare the download again.", true);
         }
     };
-    if (!state.started || state.cancelled || state.finished || state.processing) return;
-    state.processing = true;
-    try {
-        if (data.complete) {
-            if (state.offset !== data.size) throw new Error("Incorrect file size");
-            state.committing = true;
-            cancel.hidden = true;
-            if (state.writer) {
-                await state.writer.close();
-            } else {
-                const url = URL.createObjectURL(new Blob(state.parts));
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = data.name;
-                link.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-                state.parts = [];
+    async function receive() {
+        if (!state.started || state.cancelled || state.finished || state.processing) return;
+        state.processing = true;
+        try {
+            if (data.complete) {
+                if (state.offset !== data.size) throw new Error("Incorrect file size");
+                state.committing = true;
+                cancel.hidden = true;
+                if (state.writer) {
+                    await state.writer.close();
+                } else {
+                    const url = URL.createObjectURL(new Blob(state.parts));
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = data.name;
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    state.parts = [];
+                }
+                state.finished = true;
+                cancel.hidden = true;
+                status.textContent = "Download complete.";
+            } else if (data.bytes && data.offset >= state.offset) {
+                if (data.offset !== state.offset) throw new Error("Incorrect chunk offset");
+                const bytes = Uint8Array.from(atob(data.bytes), char => char.charCodeAt(0));
+                if (bytes.length !== Math.min(1048576, data.size - state.offset)) throw new Error("Incorrect chunk size");
+                const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+                const hex = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+                if (hex !== data.sha256) throw new Error("Incorrect checksum");
+                if (state.cancelled) return;
+                if (state.writer) await state.writer.write(bytes);
+                else state.parts.push(bytes);
+                if (state.cancelled) return;
+                state.offset += bytes.length;
+                status.textContent = `${state.offset.toLocaleString()} of ${data.size.toLocaleString()} bytes received.`;
+                send("ack", { offset: state.offset });
             }
-            state.finished = true;
-            cancel.hidden = true;
-            status.textContent = "Download complete.";
-        } else if (data.bytes && data.offset >= state.offset) {
-            if (data.offset !== state.offset) throw new Error("Incorrect chunk offset");
-            const bytes = Uint8Array.from(atob(data.bytes), char => char.charCodeAt(0));
-            if (bytes.length !== Math.min(1048576, data.size - state.offset)) throw new Error("Incorrect chunk size");
-            const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-            const hex = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
-            if (hex !== data.sha256) throw new Error("Incorrect checksum");
-            if (state.cancelled) return;
-            if (state.writer) await state.writer.write(bytes);
-            else state.parts.push(bytes);
-            if (state.cancelled) return;
-            state.offset += bytes.length;
-            status.textContent = `${state.offset.toLocaleString()} of ${data.size.toLocaleString()} bytes received.`;
-            send("ack", { offset: state.offset });
+        } catch {
+            state.committing = false;
+            if (!state.cancelled) {
+                await stop("Download interrupted or failed verification. Prepare the file again.", true);
+            }
+        } finally {
+            state.processing = false;
         }
-    } catch {
-        state.committing = false;
-        await stop("Download interrupted or failed verification. Prepare the file again.", true);
-    } finally {
-        state.processing = false;
     }
+
+    void receive();
+    return () => queueMicrotask(() => {
+        if (!save.isConnected) void stop("", false);
+    });
 }

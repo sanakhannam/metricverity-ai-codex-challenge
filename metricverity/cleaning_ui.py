@@ -1,6 +1,7 @@
 """Find, review and compare cleaning decisions and inspect the working dataset."""
 
 from collections import Counter
+from copy import deepcopy
 from hashlib import sha256
 from html import escape
 import json
@@ -743,16 +744,24 @@ def cleaning_sections(editable, findings, comparison):
 
 
 def cleaning_workspace(raw, mapping, identifiers):
-    versions = bind_dataset_versions(st.session_state)
-    working = st.session_state.get("active-version", "Original") == "Cleaned"
-    review = st.session_state["cleaning_review"] if working else versions.original_review
+    state = st.session_state
+    versions = bind_dataset_versions(state)
+    working = state.get("active-version", "Original") == "Cleaned"
+    review = state["cleaning_review"] if working else versions.original_review
     raw = versions.fork_review().source_view(versions.raw.frame())[0] if working and versions.fork_sequence else versions.raw.frame()
-    source, rejected = review.source_view(raw)
-    rules = RuleBook(raw, {role: column for role, column in mapping.items() if column in raw}, review.policy)
-    evaluation = rules.inspect(source)
+    bindings = {role: column for role, column in mapping.items() if column in raw}
+    key = (versions.raw.snapshot_id, working, versions.fork_sequence if working else None,
+           tuple(review.history), dict(bindings), deepcopy(review.policy))
+    cached = state.get("frame-cleaning-findings")
+    if cached is None or cached[0] != key:
+        source, rejected = review.source_view(raw) if review.history else (raw, set())
+        rules = RuleBook(raw, bindings, review.policy)
+        cached = key, source, rejected, rules, rules.inspect(source).findings
+        state["frame-cleaning-findings"] = cached
+    _, source, rejected, rules, findings = cached
     cleaning_sections(
         working,
-        lambda: finding_controls(raw, source, evaluation.findings, rejected, review, rules, identifiers, editable=True),
+        lambda: finding_controls(raw, source, findings, rejected, review, rules, identifiers, editable=True),
         lambda: reviewed_records(raw, source, review, rules),
     )
     if working:

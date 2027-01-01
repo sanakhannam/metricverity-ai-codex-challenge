@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 from functools import partial
+from hashlib import sha256
 from itertools import islice
 from pathlib import Path
 import sqlite3
@@ -22,6 +23,7 @@ from metricverity.disk_transform_ui import transformation_controls, updated_tabl
 from metricverity.formula_library import TEMPLATES
 from metricverity.formulas import STREAMING_SCALARS
 from metricverity.formula_studio_ui import ACTIONS, apply_formula_mutation, formula_source_version, disk_column_history, formula_action_slots, formula_category, formula_heading, pending_controls
+from metricverity.formula_studio_ui import scalar_scope
 from metricverity.modelling_ui import generated_code
 from metricverity.operation_catalog import BUSINESS_RECIPES, CATALOG, sql_selector_options
 from metricverity.table_integration_ui import formula_integration_control
@@ -49,7 +51,11 @@ class FormulaSelection:
 
 
 def disk_formula_workspace(source, versions):
+    render_disk_formula_studio(source, versions)
     disk_relationship_workspace(source, versions)
+
+
+def render_disk_formula_studio(source, versions):
     state = st.session_state
     roles = tuple(VERSIONS) if versions.working else ("Original",)
     with st.container(border=True, key="workspace-card-integration"):
@@ -212,7 +218,8 @@ def disk_formula_workspace(source, versions):
 def broadcast_controls(source, spec, value, columns):
     state = st.session_state
     name = st.text_input("New Column Name", max_chars=100, key="disk-scalar-name")
-    approved = st.checkbox("Broadcast this result to every retained row", key="disk-scalar-broadcast")
+    pin = sha256(repr(spec).encode()).hexdigest()[:24]
+    approved, row = scalar_scope(source, spec.role, spec.revision, f"disk-formula:{pin}")
     error = column_name_error_for(name, (*columns, "Source Row ID"))
     if name and error:
         st.warning(error)
@@ -224,9 +231,11 @@ def broadcast_controls(source, spec, value, columns):
         definition = {
             "name": name.strip(), "operation": "Broadcast verified scalar",
             "arguments": {"value": format(value, "f"), "measure": spec.recipe.measure,
-                          "recipe": spec.recipe.operation, "conditions": [asdict(item) for item in spec.filters]},
+                          "recipe": spec.recipe.operation, "conditions": [asdict(item) for item in spec.filters],
+                          **({"source_row_id": row} if row is not None else {})},
         }
-        applied = store.transform(destination, int(expected), definition, "User confirmed the verified scalar broadcast.")
+        note = f"Apply verified scalar to source row {row}." if row is not None else "Apply verified scalar to every retained row."
+        applied = store.transform(destination, int(expected), definition, note)
         state.pop("disk-formula-column", None)
         state["disk-transform-notice"] = f"Added {definition['name']} in {VERSIONS[destination]} revision {applied}."
         state["disk-transform-saved-table"] = source.identity, destination, applied
@@ -239,7 +248,7 @@ def _evidence(source, spec, scope):
     if st.button("Prepare complete calculation evidence", key=f"{scope}:prepare"):
         st.session_state.pop(link_key, None)
         try:
-            lease = download_lease()
+            lease = download_lease("calculation")
             lease.close()
             with TemporaryDirectory(prefix="metricverity-formula-evidence-") as temporary:
                 path = Path(temporary) / "evidence"
@@ -248,7 +257,8 @@ def _evidence(source, spec, scope):
                         revision_scan(reader, spec.recipe, spec.filters).write_evidence(output, spec.recipe)
                 title = f"{spec.recipe.name}-{spec.recipe.measure}-revision-{spec.revision}"
                 link, revoke = issue(path, safe_filename(title, "jsonl"))
-                lease.callback(revoke)
+                if link:
+                    lease.callback(revoke)
                 st.session_state[link_key] = spec, link
         except (ValueError, OSError, sqlite3.Error):
             st.error("The complete calculation evidence could not be prepared.")

@@ -9,11 +9,12 @@ from uuid import uuid4
 import streamlit as st
 
 from metricverity.workspace_download import download_button
-from metricverity.analytics_builder_ui import builder_heading, clear_draft
+from metricverity.analytics_builder_ui import analysis_table, builder_actions_row, builder_heading, clear_draft
 from metricverity.reports_ui import collect_report
 from metricverity.chart_appearance_ui import colour_overrides
 from metricverity.disk_visualization import share_denominator, share_projection
 from metricverity.dataset_state import resolve_dataset
+from metricverity.dataset_viewer import page_controls
 from metricverity.analytics import (
     AGGREGATIONS, CATALOGUE, DISTRIBUTION, GROUPED, KPI_OPERATIONS, SHARE, SUPPORTED, TEMPORAL,
     Recipe, compatible, coordinates, evaluate,
@@ -180,9 +181,7 @@ def kpi_form(inputs, context):
                     aggregation, measure, other, percentile=percentile)
     if not available:
         st.info("Load records with usable values to generate a KPI.")
-    with st.expander("KPI filters"):
-        filters = filter_fields(inputs, "KPI Filter", f"analytics:kpi:{generation}:filter", value_label="KPI Filter Value")
-    return replace(recipe, filters=filters), measure is not None
+    return recipe, measure is not None
 
 
 
@@ -233,7 +232,7 @@ def visualization_form(inputs, component):
     temporal = kind in TEMPORAL or (table and prior.temporal)
     grouped = kind in GROUPED or (table and bool(prior.group))
     x_axis, y_axis = st.columns(2)
-    aggregation, filter_column = st.columns(2)
+    aggregation, title_column = st.columns(2)
 
     def field(container, label, options, suffix, preferred=None, **kwargs):
         index = options.index(preferred) if preferred in options else (None if generation and suffix != "agg" else 0)
@@ -266,11 +265,11 @@ def visualization_form(inputs, component):
     else:
         operations = [op for op in AGGREGATIONS if
                       (op in {"sum", "count"} or (kind not in SHARE and not kind.startswith("Stacked")))]
-        operation = field(aggregation, "Aggregation", operations, "agg",
+        operation = field(aggregation, "Chart Aggregation", operations, "agg",
                           prior.operation if prior else None, format_func=AGGREGATIONS.get)
         dimensions = inputs.date_columns() if temporal else inputs.text_columns()
         horizontal = kind.endswith("Bar")
-        dimension_axis, measure_axis = (y_axis, x_axis) if horizontal else (x_axis, y_axis)
+        dimension_axis, measure_axis = x_axis, y_axis
         dimension_label = "Category" if kind in SHARE else f"Dimension / {'Y' if horizontal else 'X'}-axis"
         measure_label = "Measure" if kind in SHARE else f"Measure / {'X' if horizontal else 'Y'}-axis"
         x = field(dimension_axis, dimension_label, dimensions, "x", prior.dimension if prior else None)
@@ -280,16 +279,14 @@ def visualization_form(inputs, component):
         if grouped:
             groups = [col for col in inputs.category_columns() if col not in (x, y)]
             grouping = field(st, "Grouping Field", groups, "group", prior.group if prior else None)
-    with filter_column:
-        filters = filter_fields(inputs, "Filter", key, prior.filters if prior else (),
-                                value_label="Analysis Filter Value")
+    title = title_column.text_input("Visualization Title", max_chars=120, key=f"{key}:title")
     if not y or (not observations and not x) or (grouped and not grouping) or (kind == "Bubble Chart" and not size):
         st.info("Select compatible fields to generate this visualization.")
         return kind, None, Style(bins=bins)
-    title = (f"{y} by {x}" if x else y) if operation in {"observations", "paired"} else (
+    default_name = (f"{y} by {x}" if x else y) if operation in {"observations", "paired"} else (
         f"{AGGREGATIONS[operation]} {y} by {x}" + (f" and {grouping}" if grouping else ""))
-    return kind, Recipe(title, operation, y, x, grouping, size, filters,
-                        temporal=temporal, geographical=geographical), Style(bins=bins)
+    return kind, Recipe(title.strip() or default_name, operation, y, x, grouping, size,
+                        temporal=temporal, geographical=geographical), Style(bins=bins, title=title.strip())
 
 
 def bubble_sizes(result, inputs):
@@ -336,32 +333,24 @@ def chart_controls(component, *, display_scoped=False):
     position = labels_column.selectbox("Data Label Position", options, index=options.index(selected_position),
                                        disabled=len(options) == 1, key=f"{prefix}:{kind}:label-position")
     style = replace(style, colour=colour, label_position=position)
-    with st.expander("Chart Customization"):
-        title = st.text_input("Chart Title", style.title or result.recipe.name, max_chars=120, key=f"{prefix}:title")
-        legend = st.checkbox("Show Legend", style.legend, key=f"{prefix}:legend")
-        grid = st.checkbox("Show Gridlines", style.grid, key=f"{prefix}:grid")
-        x_title = st.text_input("X-axis Title", style.x_title, max_chars=120, key=f"{prefix}:x-title")
-        y_title = st.text_input("Y-axis Title", style.y_title, max_chars=120, key=f"{prefix}:y-title")
-        sort = st.checkbox("Sort by Value", style.sort, key=f"{prefix}:sort")
-        precision = st.slider("Display Precision", 0, 2, style.precision, key=f"{prefix}:precision")
-        height = st.slider("Chart Height", 240, 600, style.height, key=f"{prefix}:height")
-        reference = st.number_input("Reference Line", value=style.reference, key=f"{prefix}:reference")
-        bins = (st.slider("Histogram Bins", 2, 50, style.bins, key=f"{prefix}:bins")
-                if kind == "Histogram" else style.bins)
-        style = replace(style, title=title.strip(), legend=legend, grid=grid, x_title=x_title, y_title=y_title,
-                        sort=sort, precision=precision, height=height, reference=reference, bins=bins)
     style = colour_overrides(style, kind, result.recipe, result.points, f"{prefix}:individual-colours", display_scoped=display_scoped)
     return replace(component, result=result, kind=kind, style=style)
 
 
-def plot_result(component, *, key):
+def plot_result(component, *, key, compact=False):
     result = component.result
     kind = component.kind
     if result.recipe.operation in AGGREGATIONS and len(result.points) > 200:
         total = len(result.points)
-        page = st.number_input("Chart page", 1, (total + 199) // 200, key=f"{key}:page")
+        last = (total + 199) // 200
+        if compact:
+            page = min(st.session_state.get(f"{key}:page", 1), last)
+            page_controls(key, page, last, compact=True)
+        else:
+            page = st.number_input("Chart page", 1, last, key=f"{key}:page")
         start = (page - 1) * 200
-        st.caption(f"Displaying groups {start + 1:,}–{min(start + 200, total):,} of {total:,}.")
+        if not compact:
+            st.caption(f"Displaying groups {start + 1:,}–{min(start + 200, total):,} of {total:,}.")
         visible = result.points[start:start + 200]
         if kind in SHARE:
             denominator = share_denominator(amount for _, amount, _, _ in result.points)
@@ -412,17 +401,20 @@ def builder_chart(component, kind, recipe, inputs):
         result_area = st.container()
         component = chart_controls(component)
         with result_area:
-            plot_result(component, key=f"{component.uid}:plot")
+            plot_result(component, key=f"{component.uid}:plot", compact=True)
     except ValueError as error:
         st.warning(str(error))
         return None
     insight(component.result)
+    if component.result.recipe.filters:
+        with st.expander("Captured Filters"):
+            for column, value in component.result.recipe.filters:
+                st.text(f"{column}: {value!r}")
     return component
 
 
 def builder_actions(slot, generated, enabled, inputs, context, version, revision):
-    with st.container(key=f"analytics-{slot}-actions"):
-        columns = st.columns(3, gap="small")
+    columns = builder_actions_row(slot)
     is_kpi = slot == "kpi"
     action = "Generate KPI" if is_kpi else "Generate Visualization"
     kind, recipe, style = generated
@@ -439,11 +431,15 @@ def builder_actions(slot, generated, enabled, inputs, context, version, revision
     if valid:
         if is_kpi:
             with st.container(border=True):
-                present_kpi(component)
+                st.metric(component.style.title or component.result.recipe.name, number(component.result.value))
                 with st.expander("View Analysis"):
                     result = component.result
                     st.text(result.method)
                     st.caption(TEMPLATES[result.recipe.operation].explanation)
+                    record_counts(result)
+                    if result.recipe.filters:
+                        st.caption("Captured filters · " + " · ".join(
+                            f"{column}: {value!r}" for column, value in result.recipe.filters))
                     st.text(f"{result.recipe.name}: {number(result.value)} · {result.unit}")
                     if not result.exclusions.empty:
                         st.caption("Exclusions · " + " · ".join(f"{reason}: {count:,}" for reason, count in result.exclusions.items()))
@@ -460,7 +456,7 @@ def builder_actions(slot, generated, enabled, inputs, context, version, revision
                         st.caption("Use the chart toolbar to download the plot as PNG.")
                     asset_downloads(visualization_files(result_payload(component, component.result)), component.uid)
                     for file in files:
-                        download_button(file.name, lambda: file.content, file.name, file.mime,
+                        download_button(file.name, lambda file=file: file.content, file.name, file.mime,
                                            key=f"{component.uid}:{file.name}", on_click="ignore")
     elif component is not None:
         st.warning("This result is stale for the active dataset revision. Generate it again to use or export it.")
@@ -469,7 +465,8 @@ def builder_actions(slot, generated, enabled, inputs, context, version, revision
                          key=f"{slot}:dashboard", width="stretch"):
         item = replace(component, uid=uuid4().hex)
         edit_dashboard(components=(*dashboard.components, item))
-    if columns[2].button("Add to Report", disabled=not complete, key=f"{slot}:report", width="stretch"):
+    report_label = "Add KPI to Report" if is_kpi else "Add Visualization to Report"
+    if columns[2].button(report_label, disabled=not complete, key=f"{slot}:report", width="stretch"):
         collect(component.style.title or component.result.recipe.name, scope, files, revision, version,
                 target=columns[2])
 
@@ -528,8 +525,22 @@ def load_dashboard(inputs, context, revision, version):
 
 
 def dashboard_designer(inputs, context, revision, version):
-    state = st.session_state
     load_dashboard(inputs, context, revision, version)
+
+    def render(component, filters):
+        result = evaluate(inputs, component.result.recipe, filters) if filters else component.result
+        if component.kind != "KPI" and not compatible(component.kind, result, inputs):
+            raise ValueError("This chart is unavailable for the selected dashboard filter.")
+        present_dashboard(replace(component, result=result))
+        return result
+
+    dashboard_editor(context, lambda fields, filters: filter_fields(inputs, "Dashboard Filter", fields, filters),
+                     render, lambda dashboard, rendered, ready: dashboard_actions(
+                         dashboard, rendered, ready, revision, version))
+
+
+def dashboard_editor(context, filter_control, render_component, actions):
+    state = st.session_state
     dashboard = state["analytics-dashboard"]
     count = len(dashboard.components)
     st.caption(f"{count} {'component' if count == 1 else 'components'} · up to {MAX_COMPONENTS}")
@@ -537,7 +548,7 @@ def dashboard_designer(inputs, context, revision, version):
     fields = f"dashboard:{state.get('dashboard:fields-generation', 0)}"
     name = header[0].text_input("Dashboard Name", dashboard.name, max_chars=120, key=f"{fields}:name")
     with header[1]:
-        filters = filter_fields(inputs, "Dashboard Filter", fields, dashboard.filters)
+        filters = filter_control(fields, dashboard.filters)
     edit_dashboard(name=name.strip() or "Dashboard", filters=filters)
     dashboard = state["analytics-dashboard"]
     layout = dashboard.layout
@@ -573,10 +584,7 @@ def dashboard_designer(inputs, context, revision, version):
                 st.warning("Stale component. Regenerate it on the active version and replace it.")
                 continue
             try:
-                result = evaluate(inputs, component.result.recipe, dashboard.filters) if dashboard.filters else component.result
-                if component.kind != "KPI" and not compatible(component.kind, result, inputs):
-                    raise ValueError("This chart is unavailable for the selected dashboard filter.")
-                present_dashboard(replace(component, result=result))
+                result = render_component(component, dashboard.filters)
             except ValueError as error:
                 st.text(component.style.title or component.result.recipe.name)
                 st.warning(str(error))
@@ -585,6 +593,10 @@ def dashboard_designer(inputs, context, revision, version):
     ready = bool(rendered) and len(rendered) == len(dashboard.components)
     if dashboard.components and not ready:
         st.info("Resolve unavailable components to save, report or download this dashboard.")
+    actions(dashboard, rendered, ready)
+
+
+def dashboard_actions(dashboard, rendered, ready, revision, version):
     scope, files = dashboard_files(dashboard, rendered, revision, version) if ready else (None, ())
     report, save, download = st.columns(3)
     report_clicked = report.button("Add to Report", disabled=not ready, key="dashboard:report", width="stretch")
@@ -604,18 +616,18 @@ def dashboard_designer(inputs, context, revision, version):
                 st.caption("A complete dashboard image requires supported chart components.")
 
 
-def analytics_workspace(name, mapping, review):
+def analytics_workspace(filename, mapping, review):
     state = st.session_state
     report_collection()
     state.setdefault("analytics-results", {})
     state.setdefault("analytics-dashboard", Dashboard())
     version = state.get("active-version", "Original")
-    frame = resolve_dataset(state, version).frame
+    dataset = resolve_dataset(state, version)
+    frame = dataset.frame
     revision = DatasetRevision.from_state(state, review, mapping)
     context = (state.active_dataset, version, revision.token(version, True))
     inputs = FormulaInputs(frame, mapping)
-    label = "Original Dataset" if version == "Original" else f"Working Copy · Revision {revision.review_number}"
-    st.text(f"{name} · {label}")
+    analysis_table(filename, version)
     with st.container(border=True, key="workspace-card-kpi-builder"):
         builder_heading("KPI Builder", "frame-kpi", lambda: clear_builder("kpi"))
         with st.container(key="analytics-kpi-fields"):

@@ -159,12 +159,13 @@ def _stream_collected(scope, filename, create, *, column=st):
 
     key = f"collected-download:{scope}"
     if column.button(f"Prepare {filename}", key=f"{key}:prepare"):
-        lease = download_lease()
+        lease = download_lease(key)
         lease.close()
         st.session_state.pop(key, None)
         try:
             link, revoke = create(issue)
-            lease.callback(revoke)
+            if link:
+                lease.callback(revoke)
             st.session_state[key] = link
         except (ValueError, OSError):
             st.error("The report download could not be prepared.")

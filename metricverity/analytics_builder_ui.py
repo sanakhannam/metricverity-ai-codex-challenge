@@ -3,6 +3,13 @@
 import streamlit as st
 
 
+def analysis_table(filename, role, references=None):
+    labels = {None: f"{filename} · {'Working Copy' if role == 'Cleaned' else 'Original Dataset'}"}
+    if references:
+        labels.update(references)
+    return st.selectbox("Analysis Table", tuple(labels), format_func=labels.__getitem__, key=f"analysis-table:{role}")
+
+
 def compact_action_row(key):
     return st.container(key=f"analytics-heading-{key}", horizontal=True, wrap=False,
                         horizontal_alignment="distribute", vertical_alignment="center")
@@ -40,6 +47,11 @@ def builder_heading(title, key, clear, *, disabled=False):
     with compact_action_row(key):
         st.subheader(title, width="content")
         st.button("Clear", key=f"{key}:clear", on_click=clear, width="content", disabled=disabled)
+
+
+def builder_actions_row(slot):
+    with st.container(key=f"analytics-{slot}-actions"):
+        return st.columns(3, gap="small")
 
 
 def clear_draft(state, prefixes, keys=()):

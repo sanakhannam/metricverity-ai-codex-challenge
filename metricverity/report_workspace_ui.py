@@ -17,7 +17,7 @@ from metricverity.report_document import build_document
 from metricverity.report_exports import safe_filename
 from metricverity.reports import DatasetRevision
 from metricverity.selected_report_exports import FORMATS, write_selected
-from metricverity.workspace_download import issue
+from metricverity.workspace_download import issue, prepared_link_available
 
 
 def membership_controls(options, key, *, default=(), columns=1, labels=None, locked=False):
@@ -160,6 +160,17 @@ def report_collection(source, dataset, reports):
                 st.error(f"Could not preview the selected evidence: {error}")
     if prepare.button("Prepare Download", disabled=blocked):
         _prepare_export(format_name, config, reports, dataset, historical)
+    prepared = state.get("selected-report-downloads", {})
+    for name, (label, href, revoke) in tuple(prepared.items()):
+        if not prepared_link_available(href):
+            del prepared[name]
+            continue
+        link, cancel = st.columns([3, 1])
+        link.markdown(f"[Download selected {label}]({href})")
+        if cancel.button("Cancel", key=f"cancel-selected-report:{href}"):
+            revoke()
+            del prepared[name]
+            st.rerun()
 
 
 def _select_all(draft, keys):
@@ -170,18 +181,23 @@ def _select_all(draft, keys):
 def _prepare_export(format_name, config, reports, dataset, historical):
     from metricverity.disk_workspace_ui import download_lease
 
-    extension, mime = FORMATS[format_name]
+    extension, _ = FORMATS[format_name]
     name = safe_filename(config.title, extension)
+    if extension == "zip":
+        suffix = "evidence-pack" if format_name == "Evidence Pack" else "csv-tables"
+        name = f"{Path(name).stem[:89 - len(suffix)]}-{suffix}.zip"
     try:
         with st.spinner("Preparing the selected report…"), TemporaryDirectory(prefix="metricverity-report-") as directory:
             path = Path(directory) / name
             write_selected(path, format_name, config, reports, dataset, historical)
-            lease = download_lease()
-            lease.close()
             href, revoke = issue(path, name)
-            lease.callback(revoke)
             if href:
-                st.markdown(f"[Download selected {format_name}]({href})")
+                lease = download_lease("selected-report")
+                prepared = st.session_state.setdefault("selected-report-downloads", {})
+                if name in prepared:
+                    prepared[name][2]()
+                prepared[name] = (format_name, href, revoke)
+                lease.callback(revoke)
     except (OSError, ValueError, LayoutError, ArithmeticError, KeyError, TypeError) as error:
         st.error(f"Could not prepare this export: {error}")
 

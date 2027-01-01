@@ -149,14 +149,15 @@ def _download(source, selection, scope):
     if st.button("Prepare complete reconciliation evidence", key=f"{scope}:prepare"):
         st.session_state.pop(link_key, None)
         try:
-            lease = download_lease()
+            lease = download_lease("reconciliation")
             lease.close()
             with TemporaryDirectory(prefix="metricverity-reconciliation-") as temporary:
                 path = Path(temporary) / "evidence.jsonl"
                 with path.open("x", encoding="utf-8") as output:
                     _open(source, selection, output=output)
                 link, revoke = issue(path, f"reconciliation-{selection.revisions[0]}-{selection.revisions[1]}.jsonl")
-                lease.callback(revoke)
+                if link:
+                    lease.callback(revoke)
                 st.session_state[link_key] = selection, link
         except (OSError, ValueError, sqlite3.Error):
             st.error("The complete reconciliation evidence could not be prepared.")

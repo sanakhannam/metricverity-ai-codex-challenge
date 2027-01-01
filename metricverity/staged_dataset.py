@@ -514,7 +514,24 @@ class _DatasetReader:
             for row in rows:
                 yield self._record_with_page(row)
 
-    def analytical_rows(self, columns, predicates, order, *, evidence=False):
+    def source_row_ids(self, *, limit=25, exact=None):
+        """Return only a bounded list of retained immutable source identifiers."""
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise DatasetQueryError("Choose a bounded source-row page.")
+        conditions = self._version_condition
+        parameters = []
+        if exact is not None:
+            if type(exact) is not int or not 1 <= exact <= 2**63 - 1:
+                return ()
+            conditions = (*conditions, "source_id=?")
+            parameters.append(exact)
+        rows = self._connection().execute(
+            f"SELECT source_id FROM records{_where(conditions)} ORDER BY source_id LIMIT ?", (*parameters, limit)
+        )
+        with closing(rows):
+            return tuple(row for (row,) in rows)
+
+    def analytical_rows(self, columns, predicates, order, *, evidence=False, date_column=None):
         """Project and order analytical inputs using constrained SQLite expressions."""
         from metricverity.disk_analysis import comparison_predicate
 
@@ -530,7 +547,14 @@ class _DatasetReader:
         condition = " AND ".join(terms) or "1"
         selected = f"CASE WHEN {condition} THEN 1 ELSE 0 END" if evidence else "1"
         filtered = "" if evidence else f" WHERE {condition}"
-        ordering = ", ".join(aliases[names.index(column)] for column in order)
+        order_terms = {column: aliases[names.index(column)] for column in order}
+        if date_column in order_terms:
+            from metricverity.formulas import other_input
+
+            db.create_function("analytical_date", 1, lambda text: other_input(text, "Transaction date")[0],
+                               deterministic=True)
+            order_terms[date_column] = f"analytical_date({order_terms[date_column]})"
+        ordering = ", ".join(order_terms.values())
         if not ordering:
             ordering = "source_id"
         scope = _where(self._version_condition)

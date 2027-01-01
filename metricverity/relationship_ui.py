@@ -19,7 +19,13 @@ from metricverity.relationship_analysis import CARDINALITY_LABELS, cardinality_l
 _diagram_component = st.components.v2.component(
     "metricverity.relationship_layout", html='<div class="mv-layout-root"></div>',
     js=(Path(__file__).resolve().parents[1] / "assets/components/relationship-layout.js").read_text(),
-    css=".mv-layout-root .mv-model-card header { cursor: grab; touch-action: none; user-select: none; }"
+    css=".mv-model-canvas { overflow: auto; max-height: max(420px, 72dvh); padding: 1px; }"
+        ".mv-model-canvas::-webkit-scrollbar { width: 12px; height: 12px; }"
+        ".mv-model-canvas::-webkit-scrollbar-track { background: var(--mv-card); }"
+        ".mv-model-canvas::-webkit-scrollbar-thumb { background: var(--mv-dark-border, #7892a6);"
+        " border: 2px solid var(--mv-card); border-radius: 8px; }"
+        ".mv-model-canvas::-webkit-scrollbar-corner { background: var(--mv-card); }"
+        ".mv-layout-root .mv-model-card header { cursor: grab; touch-action: none; user-select: none; }"
         ".mv-layout-root .mv-model-card header:active { cursor: grabbing; }",
     isolate_styles=False,
 )
@@ -100,11 +106,10 @@ def relationship_diagrams(source_name, source_columns, references, revision, lab
                 f'{cardinality_marker(first, start_x + 6, start)}{cardinality_marker(second, left_pos - 13, end)}</div>'
             )
         top += 34 + row_height * len(columns) + 20
-    height = max(640, max(bottom for _, bottom in bounds) + 110)
+    height = max(bottom for _, bottom in bounds) + 16
     width = max(1200, max(right for right, _ in bounds) + 110)
     diagram = (
-        '<div class="mv-model-canvas" role="region" aria-label="Relationship diagram" tabindex="0" '
-        'style="overflow:auto;max-height:420px;padding:1px">'
+        '<div class="mv-model-canvas" role="region" aria-label="Relationship diagram" tabindex="0">'
         f'<div style="position:relative;width:{width}px;height:{height}px">'
         f'{"".join(cards)}{"".join(paths)}</div></div>'
     )
@@ -276,10 +281,18 @@ def relationship_controls(source_identity, revision, source, references, label, 
             links = relationship_links(saved.get(identity))
             suggestions = state["integration-visible-suggestions"].get(identity, ())
             entries = (*links, *suggestions)
-            st.dataframe(pd.DataFrame(
+            table = pd.DataFrame(
                 [(left, right, cardinality_label(cardinality)) for left, right, cardinality, _ in entries],
                 columns=("Source column", "Reference column", "Cardinality"),
-            ), hide_index=True)
+            )
+            if len(table) > 1:
+                with st.popover("Sort relationships"):
+                    sort_column = st.selectbox("Sort by", (None, *table.columns),
+                                               format_func=lambda name: name or "Model order", key=f"{key}:sort")
+                    descending = st.checkbox("Descending", disabled=sort_column is None, key=f"{key}:descending")
+                if sort_column is not None:
+                    table = table.sort_values(sort_column, ascending=not descending, kind="stable")
+            st.table(table, hide_index=True)
             if any(pin != revision for _, _, _, pin in links):
                 st.caption("Revalidate saved relationships from an earlier revision before using them.")
             if suggestions:

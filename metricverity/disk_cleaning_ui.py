@@ -87,8 +87,12 @@ def _findings(source, role, revision, instance, mapping, policy):
     page_key = f"disk-result:{sha256(repr((dataset_key, scope, size, search.get("search_generation", 0))).encode()).hexdigest()}"
     page = st.session_state.get(f"{page_key}:page", 1)
     submitted = search["query"] is not None
-    total, rows, records, _ = store.findings(role, revision, mapping, policy, status="Open",
-                                             limit=size if submitted else 0, offset=(page - 1) * size, **scope_args)
+    if submitted:
+        total, rows, records, _ = store.findings(role, revision, mapping, policy, status="Open",
+                                                 limit=size, offset=(page - 1) * size, **scope_args)
+    else:
+        total = categories.get(category, 0) if category else sum(categories.values())
+        rows, records = (), {}
     last = max(1, ceil(total / size))
     if submitted and page > last:
         st.session_state[f"{page_key}:page"] = last
@@ -363,9 +367,10 @@ def _cleaned_csv(source, role, revision, instance):
                 with path.open("x", encoding="utf-8-sig", newline="") as output:
                     reader.write_csv(output)
             link, revoke = issue(path, "cleaned.csv")
-            lease = download_lease()
+            lease = download_lease("cleaning")
             lease.close()
-            lease.callback(revoke)
+            if link:
+                lease.callback(revoke)
             st.session_state["disk-cleaned-export"] = (instance, link)
     prepared = st.session_state.get("disk-cleaned-export")
     if prepared and prepared[0] == instance:

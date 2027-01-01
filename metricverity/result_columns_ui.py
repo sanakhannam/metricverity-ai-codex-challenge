@@ -2,13 +2,14 @@
 
 import json
 import sqlite3
+from hashlib import sha256
 from tempfile import TemporaryFile
 
 import streamlit as st
 
 from metricverity.aligned_columns import aligned_payload
 from metricverity.calculated_columns import Calculation, column_name_error_for
-from metricverity.formula_studio_ui import apply_formula_mutation
+from metricverity.formula_studio_ui import apply_formula_mutation, scalar_scope
 from metricverity.dataset_state import DiskSource, resolve_dataset
 from metricverity.dataset_viewer import dataset_viewer
 from metricverity.sql_scalar import captured_scalar
@@ -37,20 +38,28 @@ def column_target_is_current(role, revision):
     return active is not None and str(active.data_revision) == str(revision)
 
 
+def scalar_payload(expression, technology, value, revision, row=None):
+    data = {"query": expression, "value": str(value), "revision": str(revision), "technology": technology}
+    if row is not None:
+        data["source_row_id"] = row
+    payload = json.dumps(data, ensure_ascii=False)
+    captured_scalar(payload)
+    return payload
+
+
 def broadcast_scalar(expression, *, technology, config_field, value, fields, role, revision, scope, requested=None):
-    payload = json.dumps({"query": expression, "value": str(value), "revision": str(revision),
-                          "technology": technology}, ensure_ascii=False)
     try:
-        captured_scalar(payload)
+        payload = scalar_payload(expression, technology, value, revision)
     except ValueError:
         return
-    _approve_column(payload, lambda: payload, config_field=config_field, fields=fields, role=role, revision=revision,
-                    scope=scope, approval=f"Broadcast this captured {technology} scalar to every retained row",
+    _approve_column(payload, lambda row: scalar_payload(expression, technology, value, revision, row),
+                    config_field=config_field, fields=fields, role=role, revision=revision, scope=scope,
+                    approval=None,
                     requested=requested)
 
 
 def aligned_column(expression, *, stream_pairs, config_field, fields, role, revision, scope, signature, requested=None):
-    def capture():
+    def capture(_row):
         with TemporaryFile(mode="w+t", encoding="utf-8") as spool:
             stream_pairs(lambda source_id, value: spool.write(json.dumps((source_id, value), ensure_ascii=False) + "\n"))
             spool.seek(0)
@@ -73,7 +82,11 @@ def _approve_column(signature, capture, *, config_field, fields, role, revision,
     if state.get(action) != signature:
         return
     name = st.text_input("New Column Name", max_chars=100, key=f"{scope}:column-name")
-    approved = st.checkbox(approval, key=f"{scope}:approve-broadcast")
+    if aligned:
+        approved, row = st.checkbox(approval, key=f"{scope}:approve-broadcast"), None
+    else:
+        pin = sha256(repr((source.identity, role, revision, signature)).encode()).hexdigest()[:24]
+        approved, row = scalar_scope(source, role, revision, f"{scope}:{pin}")
     error = column_name_error_for(name, (*fields, "Source Row ID"))
     if name and error:
         st.warning(error)
@@ -81,7 +94,7 @@ def _approve_column(signature, capture, *, config_field, fields, role, revision,
         return
 
     try:
-        payload = capture()
+        payload = capture(row)
     except (ValueError, OSError, sqlite3.Error) as error:
         st.error(str(error) if isinstance(error, ValueError) else "The calculated result could not be captured.")
         return
@@ -92,7 +105,9 @@ def _approve_column(signature, capture, *, config_field, fields, role, revision,
             store = source.owner.versions
             spec = {"name": name.strip(), "operation": "Captured aligned values" if aligned else "Broadcast SQL scalar",
                     "arguments": {"column": config_field, "capture": payload}}
-            applied = store.transform(destination, int(expected), spec, "User confirmed a captured calculated column.")
+            note = f"Apply captured scalar to source row {row}." if row is not None else (
+                "Apply captured source-aligned values." if aligned else "Apply captured scalar to every retained row.")
+            applied = store.transform(destination, int(expected), spec, note)
             state["disk-transform-notice"] = f"Added {name.strip()} in revision {applied}."
             state["disk-transform-saved-table"] = source.identity, destination, applied
         else:

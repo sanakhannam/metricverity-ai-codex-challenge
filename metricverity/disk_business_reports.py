@@ -36,6 +36,8 @@ def read_summary(path, digest):
     with path.open(encoding="utf-8") as source:
         for line in source:
             row = json.loads(line)
+            if row.get("format") == "report-dashboard":
+                return row, [], 0, []
             kind = row.get("type")
             if summary.get("format") in {"report-profile", "report-cleaning", "report-artifact"}:
                 if summary["format"] != "report-artifact":
@@ -58,6 +60,8 @@ def read_summary(path, digest):
 def disk_payload(receipt, path):
     summary, points, records, preview = read_summary(path, receipt.sha256)
     scope = receipt.scope
+    if summary.get("format") == "report-dashboard":
+        return summary["payload"]
     if "business_sections" in scope:
         answer = scope.get("answer", "")
         if not scope.get("section_key") and not any(name in scope["business_sections"] for name in
@@ -81,6 +85,9 @@ def disk_payload(receipt, path):
                               "total_groups", "version_records", "source_records") if key in summary},
         "preview_records": preview, "evidence_records": records,
     }
+    if "source_table" in scope:
+        result["captured_details"].update({key: scope[key] for key in
+                                          ("source_table", "source_sha256", "source_role", "source_revision")})
     if points:
         result.update(name=receipt.title, observations=points, chart_type=scope.get("visualization"),
                       style=scope.get("presentation", {}), recipe=summary.get("recipe", {}))
@@ -127,7 +134,8 @@ def project_receipts(source, versions, mappings):
         report_scope = ReportScope(
             receipt.title, tuple(receipt.calculation.get("columns", ())), captured.mappings,
             str(formula), scope.get("question", ""), filters={"conditions": receipt.calculation.get("conditions", ())},
-            limitations=tuple(payload.get("business_sections", {}).get(SECTIONS[11], ())),
+            limitations=tuple(payload.get("business_sections", {}).get(SECTIONS[11], ())) +
+                        (tuple(scope.get("limits", ())) if "dashboard_config" in scope else ()),
         )
         files = (ReportFile("result.json", "application/json", json_bytes(payload)),
                  StoredReportFile("captured-evidence.jsonl", "application/x-ndjson",

@@ -11,10 +11,10 @@ export default function ({parentElement, data, setTriggerValue}) {
 
     const refresh = () => {
         let width = 1200;
-        let height = 640;
+        let height = 0;
         for (const card of cards.values()) {
             width = Math.max(width, card.offsetLeft + card.offsetWidth + 110);
-            height = Math.max(height, card.offsetTop + card.offsetHeight + 110);
+            height = Math.max(height, card.offsetTop + card.offsetHeight + 16);
         }
         plane.style.width = `${width}px`;
         plane.style.height = `${height}px`;
@@ -36,6 +36,18 @@ export default function ({parentElement, data, setTriggerValue}) {
             link.style.top = `${primary.offsetTop + Number(link.dataset.topOffset)}px`;
         }
     };
+
+    // Ordinary vertical wheel gestures scroll the workspace. Shift+wheel or
+    // horizontal gestures, scrollbars, touch and keyboard can pan the diagram.
+    viewport.addEventListener("wheel", event => {
+        if (event.shiftKey || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+                viewport.scrollHeight <= viewport.clientHeight) return;
+        const main = viewport.closest('[data-testid="stMain"]');
+        if (!main) return;
+        event.preventDefault();
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? main.clientHeight : 1;
+        main.scrollTop += event.deltaY * unit;
+    }, {passive: false});
 
     const place = (card, x, y) => {
         card.style.left = `${Math.max(0, Math.min(data.limit, Math.round(x)))}px`;

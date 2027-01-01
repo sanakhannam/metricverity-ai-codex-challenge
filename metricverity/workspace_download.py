@@ -62,6 +62,11 @@ async def download(request):
 ROUTE = Route("/metricverity-download/{token}", download, methods=["GET"])
 
 
+def prepared_link_available(href):
+    with _lock:
+        return href.rsplit("/", 1)[-1] in _downloads
+
+
 def download_button(label, data, file_name, mime, *, key=None, disabled=False,
                     on_click="ignore", width="content", container=None, frame=None):
     """Use the existing local widget or prepare a session-bound hosted file."""

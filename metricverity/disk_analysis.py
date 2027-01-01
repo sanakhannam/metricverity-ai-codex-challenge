@@ -44,6 +44,7 @@ class AnalysisScan:
             raise ValueError("A required field is unavailable in the selected revision.")
         self.reader = reader
         self.operation = recipe.operation
+        self.date_column = recipe.dimension if recipe.temporal else None
         self.group_positions = tuple(self.columns.index(column) for column in self.groups)
 
     def rows(self, *, evidence=False):
@@ -51,13 +52,21 @@ class AnalysisScan:
             *self.groups, *((self.columns[0],) if self.operation == "distinct" else ()),
         )))
         predicates = tuple((item.column, item.operator, item.value) for item in self.filters)
-        for row, matched, values in self.reader.analytical_rows(self.columns, predicates, order, evidence=evidence):
+        date_options = {"date_column": self.date_column} if self.date_column else {}
+        for row, matched, values in self.reader.analytical_rows(
+            self.columns, predicates, order, evidence=evidence, **date_options
+        ):
             group = tuple(values[position] for position in self.group_positions)
             if not matched:
                 yield row, values, group, None, "Filtered out"
                 continue
             value, status = (other_input(values[0], "Nonblank value") if self.operation in {"count", "distinct"}
                              else numeric_input(values[0]))
+            if self.date_column:
+                date, date_status = other_input(group[0], "Transaction date")
+                group = (date or "", *group[1:])
+                if status == "Included" and date is None:
+                    status = date_status
             if any(not item.strip() for item in group) and status == "Included":
                 status = "Missing group"
             yield row, values, group, value, status

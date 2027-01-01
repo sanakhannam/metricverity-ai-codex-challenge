@@ -28,6 +28,38 @@ def formula_action_slots():
     return st.columns(len(ACTIONS))
 
 
+def scalar_scope(source, role, revision, key):
+    """Select one scalar application scope and, when needed, a retained source row."""
+    state = st.session_state
+    single_key, all_key = f"{key}:scalar-single", f"{key}:scalar-all"
+
+    def choose(selected, other):
+        if state[selected]:
+            state[other] = False
+
+    first, second = st.columns(2)
+    single = first.checkbox("Only a single row", key=single_key, on_change=choose, args=(single_key, all_key))
+    every = second.checkbox("Every retained row", key=all_key, on_change=choose, args=(all_key, single_key))
+    if not single:
+        return every, None
+    query = st.text_input("Search Source Row ID", max_chars=19, key=f"{key}:scalar-search").strip()
+    exact = int(query) if query.isascii() and query.isdecimal() else None
+    if query and (exact is None or not 1 <= exact <= 2**63 - 1):
+        st.info("Enter a positive Source Row ID.")
+        return False, None
+    if isinstance(source, DiskSource):
+        with source.owner.reader(role, revision=int(revision), include_profile=False) as reader:
+            choices = reader.source_row_ids(exact=exact)
+    else:
+        index = resolve_dataset(state, role).frame.index
+        choices = tuple(map(int, index[:25])) if exact is None else ((exact,) if exact in index else ())
+    row = st.selectbox("Source Row ID", choices, index=None, key=f"{key}:scalar-row:{query}",
+                       placeholder="Choose a retained source row")
+    if query and not choices:
+        st.info("This Source Row ID is not retained in the selected revision.")
+    return row is not None, row
+
+
 def pending_controls(reason=None):
     for slot, label in zip(formula_action_slots(), ACTIONS, strict=True):
         slot.button(label, disabled=True, width="stretch", help=reason)
@@ -40,7 +72,7 @@ def clear_formula_results(state):
     for key in tuple(state):
         if key in TRANSIENT_KEYS or key.startswith("disk-transform-updated:") or (
             key.startswith(DRAFT_PREFIXES) and key.endswith(tuple(RESULT_SUFFIXES))
-        ):
+        ) or any(marker in key for marker in (":scalar-single", ":scalar-all", ":scalar-search", ":scalar-row:")):
             state.pop(key, None)
 
 

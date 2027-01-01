@@ -317,6 +317,7 @@ def activate_dataset(state, identity):
         "profile-version", "disk-cleaning-version", "disk-bulk-preview", "disk-review-notice", "working-copy-error",
         "insights-result", "insights-replay", "dataset-summary", "open-dataset-views",
         "analytics-results", "analytics-dashboard", "analytics-undo", "analytics-redo", "dataset_versions",
+        "frame-cleaning-findings", "frame-profile-data", "frame-profile-schema",
         "saved-workspace-link", "saved-workspace-action", "library:selected", "library:save-name", "workspace-saved-content",
         "disk-workspace-linked-entry", "disk-workspace-saved-content", "disk-workspace:name",
         "disk-workspace:confirm-new", "disk-workspace:notice", "disk-download-link",

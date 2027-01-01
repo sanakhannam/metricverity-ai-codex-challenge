@@ -210,10 +210,11 @@ def integration_preview_control(tables, *, operation, signature, technology, pin
                 with TemporaryDirectory(prefix="metricverity-integration-csv-") as directory:
                     path = Path(directory) / "integration.csv"
                     execute(csv_path=path)
-                    lease = download_lease()
+                    lease = download_lease("integration")
                     lease.close()
                     link, revoke = issue(path, "metricverity-integration.csv")
-                    lease.callback(revoke)
+                    if link:
+                        lease.callback(revoke)
                     st.session_state[link_key] = context, link
             except (ValueError, OSError, sqlite3.Error) as error:
                 st.error(str(error) if isinstance(error, ValueError) else "The result CSV could not be prepared.")

@@ -2,6 +2,7 @@
 
 from dataclasses import asdict
 from decimal import Decimal
+from functools import lru_cache
 import json
 
 from metricverity.cleaning import CATEGORIES, DUPLICATE, MISSING, SPACE, Finding
@@ -27,7 +28,8 @@ def evaluate(db, book, columns):
     db.create_function("review_family", 1, family, deterministic=True)
     db.create_function("review_normal", 1, normal, deterministic=True)
     db.create_function("review_trim", 1, str.strip, deterministic=True)
-    db.create_collation("review_decimal", lambda a, b: (Decimal(a) > Decimal(b)) - (Decimal(a) < Decimal(b)))
+    decimal = lru_cache(maxsize=1024)(Decimal)
+    db.create_collation("review_decimal", lambda a, b: (decimal(a) > decimal(b)) - (decimal(a) < decimal(b)))
     db.execute("CREATE TEMP TABLE review_duplicate(source_id INTEGER,kind TEXT,peer INTEGER, PRIMARY KEY(source_id,kind))")
     for kind, expression in ((DUPLICATE, "payload"), (POTENTIAL, "review_key(payload,'normalize')"),
                              (KEY, "review_key(payload,'key')")):
@@ -76,9 +78,37 @@ def evaluate(db, book, columns):
                 present, = db.execute("SELECT count(*) FROM records WHERE review_trim(json_extract(payload,?))<>''", (path,)).fetchone()
                 majority = families[0][0] if 2 * families[0][1] > present else ""
         db.execute("CREATE TEMP TABLE review_numbers(value TEXT COLLATE review_decimal,source_id INTEGER,raw TEXT)")
-        for row, payload in db.execute("SELECT source_id,payload FROM records ORDER BY source_id"):
-            values = json.loads(payload)
-            value = values[columns.index(column)]
+        @lru_cache(maxsize=512)
+        def scalar_checks(value):
+            trimmed = value.strip()
+            if trimmed and book.types[column] in NUMERIC_TYPES:
+                grouped = value_kind(trimmed) == "Grouped number" and (
+                    book.legacy.get(column) == "Invalid decimal" or book.types[column] == "Integer" and "." not in trimmed
+                )
+                number = numeric(trimmed) if not book.type_error(column, trimmed) else None
+            else:
+                grouped, number = False, None
+            return grouped, number, tuple(book.local_checks(column, value))
+
+        @lru_cache(maxsize=512)
+        def canonical_label(normalized):
+            forms = db.execute("SELECT value,n FROM review_labels WHERE norm=? ORDER BY n DESC", (normalized,))
+            canonical, tie, top, first, alternate = None, False, None, None, False
+            for label, count in forms:
+                first = label.strip() if first is None else first
+                alternate |= first != label.strip()
+                top = count if top is None else top
+                if count == top and label == label.strip():
+                    tie |= canonical is not None
+                    canonical = label
+            return canonical, tie, alternate
+
+        needs_context = column in contexts
+        projection = "payload" if needs_context else "json_extract(payload,?)"
+        for row, projected in db.execute(f"SELECT source_id,{projection} FROM records ORDER BY source_id",
+                                         () if needs_context else (path,)):
+            values = json.loads(projected) if needs_context else None
+            value = values[columns.index(column)] if needs_context else projected
             trimmed = value.strip()
             issues = {}
             if not trimmed and rule.get("required") is not False:
@@ -88,29 +118,20 @@ def evaluate(db, book, columns):
                                         safe=bool(category and value.strip(" ") == trimmed and labels(trimmed)))
             if trimmed and majority is not None and family(value) != majority:
                 issues[TYPE] = Finding(row, column, TYPE, value, detail="This column mixes incompatible value formats. Confirm its intended type.")
-            if trimmed and book.types[column] in NUMERIC_TYPES:
-                if value_kind(trimmed) == "Grouped number" and (book.legacy.get(column) == "Invalid decimal" or
-                        book.types[column] == "Integer" and "." not in trimmed):
-                    issues[FORMAT] = Finding(row, column, FORMAT, value, trimmed.replace(",", ""),
-                                              detail="Remove grouping separators for plain numeric input.")
-                if not book.type_error(column, trimmed) and (number := numeric(trimmed)) is not None:
-                    db.execute("INSERT INTO review_numbers VALUES (?,?,?)", (str(number), row, value))
+            grouped_number, number, checks = scalar_checks(value)
+            if grouped_number:
+                issues[FORMAT] = Finding(row, column, FORMAT, value, trimmed.replace(",", ""),
+                                          detail="Remove grouping separators for plain numeric input.")
+            if number is not None:
+                db.execute("INSERT INTO review_numbers VALUES (?,?,?)", (str(number), row, value))
             if trimmed and category and not rule.get("categories"):
-                forms = db.execute("SELECT value,n FROM review_labels WHERE norm=? ORDER BY n DESC", (normal(value),))
-                canonical, tie, top, first, alternate = None, False, None, None, False
-                for label, count in forms:
-                    first = label.strip() if first is None else first
-                    alternate |= first != label.strip()
-                    top = count if top is None else top
-                    if count == top and label == label.strip():
-                        tie |= canonical is not None
-                        canonical = label
+                canonical, tie, alternate = canonical_label(normal(value))
                 if alternate and (tie or value != canonical):
                     issues[CATEGORY] = Finding(row, column, CATEGORY, value, None if tie else canonical,
                                                 detail="Multiple spellings share the same normalized label.")
-            for kind, detail, proposed in book.local_checks(column, value):
+            for kind, detail, proposed in checks:
                 issues[kind] = Finding(row, column, kind, value, proposed, detail=detail)
-            if column in contexts:
+            if needs_context:
                 for kind, detail, proposed in book.context_checks(
                     column, lambda name: values[columns.index(name)], contains, primary_only=True,
                 ):

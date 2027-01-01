@@ -9,7 +9,7 @@ from metricverity.cleaning import valid_value
 from metricverity.cleaning import DUPLICATE, MISSING, SPACE, Finding
 from metricverity.cleaning_rules import FORMAT, KEY, OUTLIER, POTENTIAL, RuleBook, normal
 from metricverity.disk_findings import encoded, evaluate, packed
-from metricverity.disk_transform import bound_transforms, compile_transform
+from metricverity.disk_transform import bound_transforms, compile_transform, scalar_row
 from metricverity.staged_csv import _profile
 
 
@@ -153,6 +153,10 @@ class DiskVersions:
             revision = self._revision(db, role, expected, "Apply calculated column", note)
             columns, _ = bound_transforms(db, self.headers, expected, self.fork_revision(db, role))
             compile_transform(columns, spec)
+            if (target := scalar_row(spec)) is not None:
+                self.view(db, role)
+                if db.execute("SELECT 1 FROM records WHERE source_id=?", (target,)).fetchone() is None:
+                    raise ValueError("Choose a source row currently retained in this revision.")
             db.execute("INSERT INTO version_transforms VALUES (?,?)",
                        (revision, json.dumps(spec, ensure_ascii=False, separators=(",", ":"))))
             self._publish(db, role, revision)

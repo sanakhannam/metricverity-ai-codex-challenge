@@ -102,10 +102,11 @@ def split_actions(scope, context, result, calculate, provenance):
             with TemporaryDirectory(prefix="metricverity-excel-text-") as directory:
                 path = Path(directory) / "split.csv"
                 write_split_csv(path, calculate)
-                lease = download_lease()
+                lease = download_lease("excel-text")
                 lease.close()
                 link, revoke = issue(path, "metricverity-textsplit.csv")
-                lease.callback(revoke)
+                if link:
+                    lease.callback(revoke)
                 state[download_key] = context, link
         except (ValueError, OSError, sqlite3.Error) as error:
             st.error(str(error) if isinstance(error, ValueError) else "The split CSV could not be prepared.")

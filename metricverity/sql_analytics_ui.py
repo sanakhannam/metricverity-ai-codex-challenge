@@ -320,10 +320,11 @@ def _csv_download(path, columns, context, scope):
                     for row in rows:
                         writer.writerow(spreadsheet_text(str(value)) if value is not None else ""
                                         for value in json.loads(row)["values"])
-                lease = download_lease()
+                lease = download_lease("sql")
                 lease.close()
                 link, revoke = issue(csv_path, "metricverity-sql-result.csv")
-                lease.callback(revoke)
+                if link:
+                    lease.callback(revoke)
                 st.session_state[key] = context, link
         except (OSError, ValueError):
             st.error("The SQL result CSV could not be prepared.")

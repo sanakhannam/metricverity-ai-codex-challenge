@@ -7,6 +7,7 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import TemporaryDirectory
 from threading import Lock, Timer
+from time import monotonic
 
 import streamlit as st
 
@@ -31,6 +32,7 @@ class Download:
         self.pending = 0
         self.started = False
         self.response = {}
+        self.expires = monotonic() + LIFETIME_SECONDS
         self.timer = Timer(LIFETIME_SECONDS, self.close)
         self.timer.daemon = True
         self.timer.start()
@@ -50,11 +52,13 @@ class Download:
                 self.stream.close()
                 self.timer.cancel()
                 return {"status": "Cancelled."}
-            if action == "start" and not self.started:
+            if action == "start":
                 if packet.get("mode") not in ("disk", "blob"):
                     return {}
                 if packet["mode"] == "blob" and self.size > BLOB_LIMIT:
                     return {}
+                self.stream.seek(0)
+                self.offset = self.pending = 0
                 self.started = True
             elif action == "ack" and self.started and self.pending:
                 if type(packet.get("offset")) is not int or packet["offset"] != self.offset + self.pending:
@@ -81,12 +85,19 @@ class Download:
 
 class SessionTransfer:
     def __init__(self):
-        self.active = None
+        self.downloads = {}
+
+    def prune(self):
+        now = monotonic()
+        for key, transfer in tuple(self.downloads.items()):
+            if transfer.expires <= now:
+                transfer.close()
+                del self.downloads[key]
 
     def close(self):
-        if self.active is not None:
-            self.active.close()
-            self.active = None
+        for transfer in self.downloads.values():
+            transfer.close()
+        self.downloads.clear()
 
 
 @st.cache_resource(scope="session", on_release=SessionTransfer.close)
@@ -95,11 +106,22 @@ def session_transfer():
 
 
 def prepare(path, name):
-    transfer = session_transfer()
-    transfer.close()
-    transfer.active = Download(path, name)
-    st.toast("Download prepared. Use the file control below the workspace.")
-    return "", transfer.active.close
+    session = session_transfer()
+    session.prune()
+    key = (st.session_state.get("workspace-page", "upload"), name)
+    transfer = Download(path, name)
+    previous = session.downloads.get(key)
+    if previous is not None:
+        previous.close()
+    session.downloads[key] = transfer
+
+    def revoke():
+        transfer.close()
+        if session.downloads.get(key) is transfer:
+            del session.downloads[key]
+
+    st.toast("Download prepared. Use the file control in this workspace.")
+    return "", revoke
 
 
 def prepare_bytes(data, name):
@@ -120,22 +142,31 @@ def prepare_csv(frame, name):
         prepare(path, name)
 
 
-def render():
-    transfer = session_transfer().active
-    if transfer is None:
-        return
+def render(workspace):
+    session = session_transfer()
+    session.prune()
+    for key, transfer in tuple(session.downloads.items()):
+        if key[0] == workspace:
+            _render_transfer(session, key, transfer)
+
+
+def _render_transfer(session, key, transfer):
+    widget = f"{KEY}:{transfer.token}"
     metadata = {"token": transfer.token, "name": transfer.name, "size": transfer.size,
                 "limit": BLOB_LIMIT}
-    packet = st.session_state.get(KEY, {}).get("packet")
+    packet = st.session_state.get(widget, {}).get("packet")
     if isinstance(packet, dict):
         response = transfer.exchange(packet)
+        if response.get("status") == "Cancelled.":
+            del session.downloads[key]
+            return
         if response:
             transfer.response = response
     if not transfer.stream.closed or transfer.response.get("complete") or transfer.response.get("status"):
         metadata.update(transfer.response)
     if transfer.stream.closed and not (metadata.get("complete") or metadata.get("status")):
         metadata["status"] = "This download expired. Prepare it again."
-    component(key=KEY, data=metadata, on_packet_change=lambda: None)
+    component(key=widget, data=metadata, on_packet_change=lambda: None)
 
 
 component = st.components.v2.component(
@@ -144,4 +175,14 @@ component = st.components.v2.component(
          '<button type="button" data-cancel hidden>Cancel</button>'
          '<p role="status" aria-live="polite"></p>',
     js=(Path(__file__).resolve().parents[1] / "assets/components/chunked-download.js").read_text(),
+    css="""
+    button {
+        color: var(--mv-component-text, var(--st-text-color));
+        background: var(--mv-component-surface, var(--st-secondary-background-color));
+        border: 1px solid var(--mv-component-border, var(--st-border-color, currentColor));
+        border-radius: .5rem;
+        padding: .375rem .75rem;
+    }
+    button:disabled { opacity: .65; }
+    """,
 )

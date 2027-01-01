@@ -75,8 +75,6 @@ SOURCE_CARDS = (
 def navigate(page):
     views = st.session_state.get("open-dataset-views", {})
     views.clear()
-    st.session_state.pop("portable-download", None)
-    st.session_state.pop("disk-export-prepared", None)
     for key in ("confirm_workspace_reset", "reset-download-entry", "reset-download-clicked"):
         st.session_state.pop(key, None)
     clear_library_action(st.session_state)
@@ -494,7 +492,7 @@ def main() -> None:
     from metricverity.workspace_download import local_streaming
 
     if not local_streaming():
-        render_download()
+        render_download(page)
     application_footer()
     initial_sample = state.pop("initial-sample-baseline", None)
     if source is not None and source.identity == initial_sample:
@@ -534,7 +532,7 @@ def render_workspace(source, raw, workspace):
         )
         return
     if workspace == "Overview":
-        analytics_workspace(dataset_name(source), mapping, review)
+        analytics_workspace(source.identity[1], mapping, review)
         return
     if workspace == "Export & Reports":
         reports_workspace(raw, mapping, review, confirmed=confirmed)

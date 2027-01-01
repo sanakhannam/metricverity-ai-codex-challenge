@@ -16,7 +16,7 @@ component = st.components.v2.component(
     "metricverity.chunked_upload",
     html='<label>Choose a large CSV or TSV <input type="file" accept=".csv,.tsv"></label>'
          '<p role="status" aria-live="polite"></p>',
-    css="label { display: grid; gap: .5rem; font: inherit; color: var(--st-text-color); }"
+    css="label { display: grid; gap: .5rem; font: inherit; color: var(--mv-component-text, var(--st-text-color)); }"
         "p { margin: .5rem 0 0; font-size: .875rem; }",
     js=JS,
 )
@@ -25,16 +25,16 @@ UPLOAD_CSS = """
 .upload-label { display: block; margin-bottom: .5rem; }
 .upload-control {
     display: flex; flex-wrap: wrap; align-items: center; gap: .75rem;
-    border: 1px solid var(--st-border-color, #ccd0d6); border-radius: .5rem;
-    background: var(--st-secondary-background-color); padding: .75rem;
-    color: var(--st-text-color);
+    border: 1px solid var(--mv-component-border, var(--st-border-color, #ccd0d6)); border-radius: .5rem;
+    background: var(--mv-component-surface, var(--st-secondary-background-color)); padding: .75rem;
+    color: var(--mv-component-text, var(--st-text-color));
 }
 .upload-control button {
     display: inline-flex; align-items: center; gap: .4rem; font: inherit;
-    color: inherit; background: var(--st-background-color); padding: .35rem .65rem;
-    border: 1px solid var(--st-border-color, #ccd0d6); border-radius: .5rem; cursor: pointer;
+    color: inherit; background: var(--mv-component-background, var(--st-background-color)); padding: .35rem .65rem;
+    border: 1px solid var(--mv-component-border, var(--st-border-color, #ccd0d6)); border-radius: .5rem; cursor: pointer;
 }
-.upload-control button:focus-visible { outline: 2px solid var(--st-primary-color); }
+.upload-control button:focus-visible { outline: 2px solid var(--mv-component-focus, var(--st-primary-color)); }
 .upload-control button:disabled { opacity: .55; cursor: default; }
 .upload-control small, [role=status] { font-size: .875rem; }
 [role=status]:empty { display: none; }
@@ -63,7 +63,7 @@ reference_component = st.components.v2.component(
     "metricverity.reference_upload",
     html='<label>Choose a reference file <input type="file" accept=".csv,.tsv,.xlsx,.json,.jsonl,.ndjson"></label>'
          '<p role="status" aria-live="polite"></p>',
-    css="label { display: grid; gap: .5rem; font: inherit; color: var(--st-text-color); }",
+    css="label { display: grid; gap: .5rem; font: inherit; color: var(--mv-component-text, var(--st-text-color)); }",
     js=JS,
 )
 
@@ -71,7 +71,7 @@ excel_component = st.components.v2.component(
     "metricverity.chunked_xlsx",
     html='<label>Choose a large XLSX workbook <input type="file" accept=".xlsx"></label>'
          '<p role="status" aria-live="polite"></p>',
-    css="label { display: grid; gap: .5rem; font: inherit; color: var(--st-text-color); }"
+    css="label { display: grid; gap: .5rem; font: inherit; color: var(--mv-component-text, var(--st-text-color)); }"
         "p { margin: .5rem 0 0; font-size: .875rem; }",
     js=JS,
 )
@@ -80,7 +80,7 @@ json_component = st.components.v2.component(
     "metricverity.chunked_json",
     html='<label>Choose a large JSON file <input type="file" accept=".json,.jsonl,.ndjson"></label>'
          '<p role="status" aria-live="polite"></p>',
-    css="label { display: grid; gap: .5rem; font: inherit; color: var(--st-text-color); }"
+    css="label { display: grid; gap: .5rem; font: inherit; color: var(--mv-component-text, var(--st-text-color)); }"
         "p { margin: .5rem 0 0; font-size: .875rem; }",
     js=JS,
 )
@@ -89,7 +89,7 @@ pdf_component = st.components.v2.component(
     "metricverity.chunked_pdf",
     html='<label>Choose a large PDF file <input type="file" accept=".pdf"></label>'
          '<p role="status" aria-live="polite"></p>',
-    css="label { display: grid; gap: .5rem; font: inherit; color: var(--st-text-color); }"
+    css="label { display: grid; gap: .5rem; font: inherit; color: var(--mv-component-text, var(--st-text-color)); }"
         "p { margin: .5rem 0 0; font-size: .875rem; }",
     js=JS,
 )

@@ -84,10 +84,6 @@ def preferences():
             })
             state["settings-saved"] = True
             st.rerun()
-    with st.container(border=True):
-        st.subheader("Workspace Privacy", anchor=False)
-        st.text("Authenticated Workspace Encryption · Pending")
-        st.caption("Portable workspace files contain plaintext data and use an integrity checksum.")
 
 
 def duration_label(row):

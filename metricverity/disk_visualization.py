@@ -20,7 +20,9 @@ ORDERS = {"Group name": "category,series", "Largest first": "amount COLLATE deci
           "Smallest first": "amount COLLATE decimal_value,category,series"}
 MODES = ("All groups", "Top N", "Bottom N")
 SHARE_CHARTS = ("Pie", "Donut")
-CHARTS = ("Bar", "Column", "Grouped Bar", "Grouped Column", "Stacked Bar", "Stacked Column", *SHARE_CHARTS, "Data Table")
+TREND_CHARTS = ("Line", "Area", "Time Series", "Multi-line", "Stacked Area")
+SERIES_CHARTS = ("Grouped Bar", "Grouped Column", "Stacked Bar", "Stacked Column", "Multi-line", "Stacked Area")
+CHARTS = ("Bar", "Column", *SERIES_CHARTS, "Line", "Area", "Time Series", *SHARE_CHARTS, "Data Table")
 
 
 def guidance(kind, category, series, operation):
@@ -28,7 +30,7 @@ def guidance(kind, category, series, operation):
         return "Choose a category dimension, such as Employee ID or Status."
     if kind in SHARE_CHARTS and operation not in {"sum", "count"}:
         return "Choose SUM or COUNT to show additive shares of the full result."
-    if kind.startswith(("Grouped", "Stacked")):
+    if kind in SERIES_CHARTS:
         if not series or series == category:
             return "Choose a second, distinct Series field, such as Status, and a measure, such as Monthly Salary."
         if kind.startswith("Stacked") and operation not in {"sum", "count"}:
@@ -71,7 +73,8 @@ def restored_visualizations(source, roles, data):
         role, revision, kind = (item[key] for key in ("role", "revision", "kind"))
         if role not in roles or type(revision) is not int or revision < 0 or kind not in CHARTS:
             raise ValueError("Invalid visualization revision or chart type.")
-        recipe = Recipe(**{key: item["recipe"][key] for key in ("name", "operation", "measure", "dimension", "group")})
+        recipe = Recipe(**{key: item["recipe"][key] for key in ("name", "operation", "measure", "dimension", "group")},
+                        temporal=kind in TREND_CHARTS)
         if (not isinstance(recipe.name, str) or not 1 <= len(recipe.name) <= 200
                 or recipe.operation not in STREAMING_SCALARS
                 or not all(isinstance(field, str) for field in (recipe.measure, recipe.dimension, recipe.group))
