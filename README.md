@@ -209,9 +209,9 @@ For recorded verification results, refer to [Engineering Verification & Performa
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Workspaces and engine coverage](docs/WORKSPACES.md)
-- [Engineering evidence and development timeline](docs/ENGINEERING_EVIDENCE.md)
+- [System Architecture](docs/ARCHITECTURE.md)
+- [Application Workspaces & Engine Coverage](docs/WORKSPACES.md)
+- [Engineering Evidence & Verification](docs/ENGINEERING_EVIDENCE.md)
 - [Changelog](CHANGELOG.md)
 
 ## Known limitations
