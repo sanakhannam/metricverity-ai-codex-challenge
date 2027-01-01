@@ -142,36 +142,70 @@ These results represent recorded engineering verification under specific test co
 
 For detailed measurements and reproducibility information, see [Engineering Evidence](docs/ENGINE_EVIDENCE.md).
 
-## Getting started
+## Getting Started & Testing
 
-Use standard **CPython 3.14**. Local verification used **3.14.7**. From the repository root, create an environment and install the pinned dependencies:
+### Prerequisites
+
+- Python 3.14 (locally verified with Python 3.14.7)
+- Git
+
+### Installation
+
+Clone the repository:
 
 ```sh
+git clone https://github.com/sanakhannam/metricverity-ai-irys-challenge.git
+cd metricverity-ai-irys-challenge
+```
+
+Create a virtual environment and install the required dependencies using the instructions for your operating system.
+
+#### macOS & Linux
+
+```bash
 python3.14 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-The bundled synthetic samples require no application secrets.
+#### Windows — PowerShell
 
-### Run locally
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-From the repository root with the environment active:
+#### Windows — Command Prompt (CMD)
+
+```bat
+py -3.14 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
+```
+
+### Run Locally
+
+With the virtual environment active, run the following command on macOS, Linux, or Windows:
 
 ```sh
 python -m streamlit run app.py --server.address=127.0.0.1
 ```
 
-Once Streamlit starts, open [http://127.0.0.1:8501/](http://127.0.0.1:8501/) and select **Upload & Connect Data → Sample Dataset → Synthetic Sales**.
+Open [http://127.0.0.1:8501/](http://127.0.0.1:8501/) in your browser.
 
-## Testing and reproducibility
+Upload your dataset or explore the application using the bundled sample datasets, which require no application secrets.
+
+### Testing and Reproducibility
+
+Run the following commands from the repository root with the virtual environment active:
 
 ```sh
 python -m pip check
 python -m pytest -q -p no:cacheprovider tests
 ```
 
-The included focused suite recorded **185 passing tests** on Python 3.14.7. It covers cleaning, reconciliation, integration, calculations, selected reports, and download integrity. [Reproduction details](docs/ENGINEERING_EVIDENCE.md#reproducibility)
+For recorded verification results, refer to [Engineering Verification & Performance Evidence](#engineering-verification--performance-evidence).
 
 ## Documentation
 
