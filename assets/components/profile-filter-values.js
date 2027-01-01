@@ -72,7 +72,7 @@ export default function ({parentElement, data, setStateValue, setTriggerValue}) 
             more = bridge.data.initialMore;
             offset = rows.length;
             setActive(-1);
-            status.textContent = rows.length ? "" : "No matching values";
+            status.textContent = rows.length ? "" : (bridge.data.emptyMessage || "No matching values");
         }
 
         function close() {
@@ -168,6 +168,9 @@ export default function ({parentElement, data, setStateValue, setTriggerValue}) 
         control = (next, state, trigger) => {
             bridge = {data: next, state, trigger};
             label.textContent = next.label;
+            input.placeholder = next.placeholder || "Choose a filter value";
+            input.maxLength = next.maxLength || 32767;
+            toggle.setAttribute("aria-label", `Open or close ${next.label} options`);
             clear.setAttribute("aria-label", `Clear ${next.label}`);
             if (!open) {
                 selected = next.value;
@@ -179,7 +182,7 @@ export default function ({parentElement, data, setStateValue, setTriggerValue}) 
             addOptions(next.response.values);
             more = next.response.more;
             offset = rows.length;
-            status.textContent = rows.length ? "" : "No matching values";
+            status.textContent = rows.length ? "" : (next.emptyMessage || "No matching values");
         };
         controls.set(parentElement, control);
     }

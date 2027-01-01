@@ -137,6 +137,22 @@ class DiskVersions:
         self._profiles[role] = (revision, receipt)
         return receipt
 
+    def benchmark_receipt(self, db, columns, mapping):
+        """Compute a fresh profile in the pinned reader's file-backed temp store."""
+        from metricverity.cleaning import DATE, NUMBER
+
+        rules = {column: rule for column, rule in self.baseline[2].items()
+                 if column in columns and column not in mapping.values()}
+        for semantic, rule in (("Revenue", NUMBER), ("Cost", NUMBER), ("Transaction date", DATE)):
+            if mapping.get(semantic) in columns:
+                rules[mapping[semantic]] = rule
+        records, = db.execute("SELECT count(*) FROM records").fetchone()
+        duplicates, = db.execute("""SELECT coalesce(sum(n-1),0)
+            FROM (SELECT count(*) n FROM records GROUP BY payload)""").fetchone()
+        db.execute("CREATE TEMP TABLE distinct_cells (column_id INTEGER, value TEXT, "
+                   "PRIMARY KEY(column_id,value)) WITHOUT ROWID")
+        return records, _profile(db, columns, mapping, duplicates, source_rules=rules)
+
     def _revision(self, db, role, expected, action, note):
         if self.head(db, role) != expected:
             raise ValueError("The dataset changed. Review the current revision and try again.")

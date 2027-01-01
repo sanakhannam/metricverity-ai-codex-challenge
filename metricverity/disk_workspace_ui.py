@@ -71,6 +71,8 @@ def _restore(path, *, library_link=None):
                 state.setdefault("automation-workspaces", {})[source.identity] = settings["automation"]
             else:
                 state.get("automation-workspaces", {}).pop(source.identity, None)
+            state.setdefault("benchmark-history", {})[source.identity] = settings.get("benchmarks", [])
+            state.setdefault("benchmark-current", {}).pop(source.identity, None)
             role = settings["role"]
             state["active-version"] = role
             state["version-mappings"] = settings["mappings"]
@@ -145,11 +147,13 @@ def _settings(source):
     configs = state.get("saved-report-configurations", {}).get(source.identity, ())
     draft = state.get("report-drafts", {}).get(source.identity)
     automation = state.get("automation-workspaces", {}).get(source.identity)
+    benchmarks = state.get("benchmark-history", {}).get(source.identity, [])
     history = state.get(DERIVED_TABLES, {})
     layout = capture_layout(state, source.owner.references)
     return {
         **({"derived_tables": dict(history)} if history else {}),
         **({"relationship_layout": layout} if layout else {}),
+        **({"benchmarks": benchmarks} if benchmarks else {}),
         **({"report_draft": draft} if draft else {}),
         **({"automation": automation} if automation else {}),
         **({"business_report_configurations": [asdict(config) for config in configs]} if configs else {}),
@@ -220,7 +224,7 @@ def _archive_workspace(source, name, *, save=False, include_reports=True, includ
             settings = _settings(source)
             snapshot = deepcopy(_disk_workspace_content(source, settings)) if save else None
             if not include_reports:
-                for key in ("business_report_configurations", "report_draft", "visualizations"):
+                for key in ("business_report_configurations", "report_draft", "visualizations", "benchmarks"):
                     settings.pop(key, None)
             if not include_automation:
                 settings.pop("automation", None)

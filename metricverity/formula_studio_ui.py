@@ -4,7 +4,8 @@ import sqlite3
 
 import streamlit as st
 
-from metricverity.dataset_state import DiskSource, resolve_dataset, set_active_version
+from metricverity.dataset_state import DiskSource, resolve_dataset
+from metricverity.dataset_viewer import value_dropdown
 from metricverity.cleaning_ui import confirm_original_edit
 from metricverity.operation_catalog import BUSINESS_RECIPES
 
@@ -28,6 +29,39 @@ def formula_action_slots():
     return st.columns(len(ACTIONS))
 
 
+def retained_row_id(value):
+    if isinstance(value, str) and 1 <= len(value) <= 19 and value.isascii() and value.isdecimal():
+        number = int(value)
+        if 1 <= number <= 2**63 - 1:
+            return number
+    return None
+
+
+def retained_row_dropdown(key, lookup):
+    placeholder = "Choose a retained source row"
+    choices = lookup(limit=26)
+    if len(choices) < 26:
+        return st.selectbox("Source Row ID", choices, index=None, key=key, placeholder=placeholder)
+
+    state = st.session_state.get(key, {})
+    current = retained_row_id(state.get("value"))
+    if current is not None and not lookup(exact=current):
+        current = None
+    request = state.get("request")
+    response = None
+    if isinstance(request, dict) and isinstance(request.get("id"), str):
+        query = retained_row_id(request.get("search"))
+        matches = lookup(exact=query) if query is not None else ()
+        response = {"id": request["id"], "values": list(map(str, matches)), "more": False}
+    value_dropdown(key=key, data={
+        "label": "Source Row ID", "placeholder": placeholder, "maxLength": 19,
+        "initial": list(map(str, choices[:25])), "initialMore": False,
+        "value": str(current) if current is not None else None, "response": response,
+        "emptyMessage": "No retained row matches this Source Row ID.",
+    }, on_request_change=lambda: None, on_value_change=lambda: None)
+    return current
+
+
 def scalar_scope(source, role, revision, key):
     """Select one scalar application scope and, when needed, a retained source row."""
     state = st.session_state
@@ -42,21 +76,17 @@ def scalar_scope(source, role, revision, key):
     every = second.checkbox("Every retained row", key=all_key, on_change=choose, args=(all_key, single_key))
     if not single:
         return every, None
-    query = st.text_input("Search Source Row ID", max_chars=19, key=f"{key}:scalar-search").strip()
-    exact = int(query) if query.isascii() and query.isdecimal() else None
-    if query and (exact is None or not 1 <= exact <= 2**63 - 1):
-        st.info("Enter a positive Source Row ID.")
-        return False, None
+    row_key = f"{key}:scalar-row:{role}:{revision}"
     if isinstance(source, DiskSource):
         with source.owner.reader(role, revision=int(revision), include_profile=False) as reader:
-            choices = reader.source_row_ids(exact=exact)
+            row = retained_row_dropdown(row_key, reader.source_row_ids)
     else:
         index = resolve_dataset(state, role).frame.index
-        choices = tuple(map(int, index[:25])) if exact is None else ((exact,) if exact in index else ())
-    row = st.selectbox("Source Row ID", choices, index=None, key=f"{key}:scalar-row:{query}",
-                       placeholder="Choose a retained source row")
-    if query and not choices:
-        st.info("This Source Row ID is not retained in the selected revision.")
+
+        def lookup(*, limit=25, exact=None):
+            return tuple(map(int, index[:limit])) if exact is None else ((exact,) if exact in index else ())
+
+        row = retained_row_dropdown(row_key, lookup)
     return row is not None, row
 
 
@@ -81,19 +111,6 @@ def formula_heading():
                       vertical_alignment="center"):
         st.subheader("Formula Studio", width="content")
         return st.empty()
-
-
-def formula_source_version(roles, scope):
-    state = st.session_state
-    current = state.get("active-version", "Original")
-    key = f"{scope}:source-role:{current}"
-    def select_version():
-        if key in state and state.get("active-version", "Original") == current:
-            set_active_version(state, state[key])
-
-    return st.selectbox("Data version", roles, index=roles.index(current), key=key,
-                        format_func={"Original": "Original Dataset", "Cleaned": "Working Copy"}.get,
-                        on_change=select_version)
 
 
 def apply_formula_mutation(role, revision, apply, *, cancel=None, destination=None):
@@ -156,34 +173,15 @@ def formula_category(technology, categories, *, scope, remember=None):
 
 
 def _history_buttons(heading, undo, redo):
-    paths = {
-        "undo": "M3 12h13a4 4 0 0 1 0 8h-2M3 12l5 5m-5-5 5-5",
-        "redo": "M21 12H8a4 4 0 0 0 0 8h2m11-8-5 5m5-5-5-5",
-        "clear": "M18 6 6 18M6 6l12 12",
-    }
-    styles = ""
-    for action, path in paths.items():
-        icon = ("%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
-                f"stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='{path}'/%3E%3C/svg%3E")
-        styles += f'.st-key-formula-heading-{action} button::before {{mask:url("data:image/svg+xml,{icon}") center / contain no-repeat;}}'
-    st.html("<style>" + styles + """
-      .st-key-formula-heading-actions button {
-        width: 2rem; min-height: 2rem; padding: 0; position: relative;
-        border: 1px solid var(--mv-border,#94a3b8);
-      }
-      .st-key-formula-heading-actions button p {
-        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-      }
-      .st-key-formula-heading-actions button::before {
-        content: ""; width: 1rem; height: 1rem; background: currentColor;
-      }
+    st.html("""<style>
+      .st-key-formula-heading-actions button { width: 4.5rem; min-height: 2rem; justify-content: center; }
     </style>""")
     with heading.container():
         with st.container(key="formula-heading-actions", horizontal=True, wrap=False, gap="xsmall",
                           horizontal_alignment="right"):
-            back = st.button("Undo calculated column", key="formula-heading-undo",
+            back = st.button("Undo", key="formula-heading-undo",
                              disabled=not undo, help="Undo calculated column", width="content")
-            forward = st.button("Redo calculated column", key="formula-heading-redo",
+            forward = st.button("Redo", key="formula-heading-redo",
                                 disabled=not redo, help="Redo calculated column", width="content")
             st.button("Clear", key="formula-heading-clear", width="content", help="Clear calculation previews",
                       on_click=clear_formula_results, args=(st.session_state,))
@@ -204,13 +202,13 @@ def frame_column_history(review, heading):
         st.rerun()
 
 
-def disk_column_history(store, role, revision, heading, *, writable=True):
+def disk_column_history(store, role, revision, heading):
     def is_column(target):
         definition = store.transformation(target) if target else None
         return definition is not None
 
     redo = store.redo_revision(role, revision)
-    undo_column, redo_column = writable and is_column(revision), writable and is_column(redo)
+    undo_column, redo_column = is_column(revision), is_column(redo)
     if action := _history_buttons(heading, undo_column, redo_column):
         try:
             store.move(role, revision, action)

@@ -1,19 +1,20 @@
 """Dedicated settings and benchmark workspace."""
 
 from decimal import Decimal
+import sqlite3
 from uuid import uuid4
 
 import streamlit as st
 
 from metricverity.analytics_builder_ui import builder_heading, clear_draft, compact_action_row
-from metricverity.dataset_state import resolve_dataset
+from metricverity.dataset_state import confirmed_business_roles, resolve_dataset
 from metricverity.automation import available_versions, effective_mapping
 from metricverity.automation_config import VERSIONS
-from metricverity.benchmarks import LIMIT, METHODS, OPERATIONS, TOLERANCE, external_value, run, run_performance
+from metricverity.benchmarks import LIMIT, METHODS, OPERATIONS, TOLERANCE, external_value, run, run_performance, run_sqlite, run_sqlite_performance
 from metricverity.formula_library import TEMPLATES
 from metricverity.formulas import FormulaInputs
 from metricverity.formatting import count, illustrative_number, money
-from metricverity.performance import LIMITATIONS as PERFORMANCE_LIMITS, METHOD, PERFORMANCE
+from metricverity.performance import LIMITATIONS as PERFORMANCE_LIMITS, METHOD, PERFORMANCE, SQLITE_LIMITATIONS
 from metricverity.preference_state import save_preferences
 from metricverity.preferences import (
     COLOURS, CURRENCIES, DATES, DEFAULTS, EXPORTS, GROUPINGS, MISSING, MODES, PRECISIONS, ROWS,
@@ -96,7 +97,7 @@ def benchmark_status(row):
     return "Agrees" if row["agreed"] else "Differs"
 
 
-def benchmark_result(row):
+def benchmark_result(row, performance_limits):
     if row.get("benchmark_type") == PERFORMANCE:
         st.text(f"{VERSIONS[row['version']]} · {timestamp_label(row['timestamp'])}")
         st.caption(f"Record reconciliation · {count(row['source_records'])} source records · "
@@ -104,13 +105,13 @@ def benchmark_result(row):
         st.caption(f"{count(row['columns'])} columns · {count(row['missing'])} missing cells · "
                    f"{count(row['duplicates'])} duplicate records · {count(row['invalid'])} invalid values "
                    f"in {count(row['validated_cells'])} evaluated cells")
-        st.caption(METHOD + ". " + " ".join(PERFORMANCE_LIMITS))
+        st.caption(METHOD + ". " + " ".join(performance_limits))
         return
     st.text(f"{row['operation']} · {row['column']} · {VERSIONS[row['version']]}" +
             (f" · Revision {row['revision']}" if row["revision"] is not None else ""))
     st.text(f"{timestamp_label(row['timestamp'])} · {row['method']}")
     st.text(f"Actual Result · {money(row['actual'])} · Reference Result · {money(row['expected'])} · Absolute tolerance {TOLERANCE}")
-    st.caption(f"{row['included']} contributing records · {row['records']} records examined")
+    st.caption(f"{row['included']} contributing records · {row['records'] - row['included']} excluded · {row['records']} records examined")
     if row["method"] != METHODS[0]:
         st.caption("Reference value supplied by the user.")
 
@@ -133,6 +134,7 @@ def remove_benchmark(identity, run_id):
 
 
 def benchmark(source, review, *, disk=False):
+    performance_limits = SQLITE_LIMITATIONS if disk else PERFORMANCE_LIMITS
     state = st.session_state
     identity = source.identity if source else None
     records = state.setdefault("benchmark-history", {}).setdefault(identity, []) if identity else []
@@ -161,21 +163,31 @@ def benchmark(source, review, *, disk=False):
         dataset_versions = state.get("dataset_versions")
         if disk:
             versions = ("Original", "Cleaned") if dataset_versions.working else ("Original",)
-            st.info("Benchmark execution for SQLite datasets is pending. Settings remain available for this workspace.")
         else:
             versions = available_versions(state) if source else ()
         version = b.selectbox("Dataset", versions, disabled=not versions,
                               format_func=lambda key: f"{identity[1]} · {VERSIONS[key]}", key="benchmark-dataset")
         if not source:
             st.info("Load a dataset or a synthetic sample in Upload & Connect Data.")
-        selected = resolve_dataset(state, version) if source and not disk else None
-        frame = selected.frame if selected else None
+        selected = resolve_dataset(state, version) if source and version is not None else None
+        frame = selected.frame if selected and not disk else None
+        disk_info = schema = None
+        if disk and selected:
+            with source.owner.reader(version, revision=int(selected.data_revision)) as reader:
+                disk_info, schema = reader.info, reader.profile()["schema"]
+        rows = disk_info.records if disk_info else len(frame) if frame is not None else 0
+        fields = disk_info.columns if disk_info else tuple(frame.columns) if frame is not None else ()
         column = supplied = None
         operation, method = "SUM", METHODS[0]
-        if kind == TYPES[0] and frame is not None:
+        if kind == TYPES[0] and selected is not None:
             left, right = st.columns(2)
             operation = left.selectbox("Analytical Operation", tuple(OPERATIONS), key=f"{prefix}:operation")
-            choices = FormulaInputs(frame, {}).selection_options(OPERATIONS[operation])
+            if disk:
+                choices = tuple(name for name in fields if schema[name].formats and
+                                (operation == "COUNT" or schema[name].formats.keys() &
+                                 {"Integer", "Decimal", "Zero-padded digits"}))
+            else:
+                choices = FormulaInputs(frame, {}).selection_options(OPERATIONS[operation])
             column = right.selectbox("Input Column", tuple(choices), disabled=not choices, key=f"{prefix}:column")
             method = left.selectbox("Reference Method", METHODS, key=f"{prefix}:method")
             if method != METHODS[0]:
@@ -189,10 +201,11 @@ def benchmark(source, review, *, disk=False):
                 TYPES[3]: "Requires an instrumented end-to-end workflow and verification criteria.",
                 TYPES[4]: "Requires measured equivalent baseline and comparison workflows.",
             }[kind] + " This benchmark type is pending.")
-        performance = kind == PERFORMANCE and frame is not None
-        mapping = effective_mapping(frame.columns, dict(selected.mapping)) if performance else {}
+        performance = kind == PERFORMANCE and selected is not None
+        mapping = effective_mapping(fields, confirmed_business_roles(state, version) if disk
+                                    else dict(selected.mapping)) if performance else {}
         if performance:
-            st.caption(METHOD + ". " + " ".join(PERFORMANCE_LIMITS))
+            st.caption(METHOD + ". " + " ".join(performance_limits))
         enabled = column is not None or performance
         preview, execute = st.columns(2)
         revision = (selected.data_revision, selected.audit_sequence) if selected else None
@@ -211,17 +224,21 @@ def benchmark(source, review, *, disk=False):
         if preview_current and enabled:
             if performance:
                 st.info(f"{identity[1]} · {VERSIONS[version]} · {METHOD}")
-                st.caption(f"{count(len(frame))} records · {count(len(frame.columns))} columns")
+                st.caption(f"{count(rows)} records · {count(len(fields))} columns")
             else:
                 st.info(f"{identity[1]} · {VERSIONS[version]} · {operation} · {column} · {method}")
-                st.caption(f"{len(frame)} input records · Absolute tolerance {TOLERANCE}"
+                st.caption(f"{rows} input records · Absolute tolerance {TOLERANCE}"
                            + (f" · Supplied reference {supplied}" if supplied else ""))
         if enabled and preview_required and not preview_current:
             st.caption("Preview the current configuration to run the benchmark.")
         if execute.button("Run Benchmark", type="primary", width="stretch",
                           disabled=not enabled or len(records) >= LIMIT or preview_required and not preview_current):
             try:
-                if performance:
+                if disk:
+                    pinned = int(selected.data_revision)
+                    last = (run_sqlite_performance(source, version, pinned, mapping) if performance else
+                            run_sqlite(source, version, pinned, column, operation, method, supplied))
+                elif performance:
                     baseline = dataset_versions.raw.frame()
                     inherited = baseline.index.difference(dataset_versions.fork_frame().index) if version == "Cleaned" else ()
                     ledger = review if version == "Cleaned" else dataset_versions.original_review
@@ -229,7 +246,7 @@ def benchmark(source, review, *, disk=False):
                 else:
                     last = run(frame, column, operation, method, supplied, identity, version,
                                selected.audit_sequence if version == "Cleaned" else selected.audit_sequence or None)
-            except (ValueError, ArithmeticError) as error:
+            except (ValueError, ArithmeticError, OSError, sqlite3.Error) as error:
                 st.error(str(error))
             else:
                 records.append(last)
@@ -250,27 +267,55 @@ def benchmark(source, review, *, disk=False):
                 ("Records Processed", last["records"] if last else "Not Measured"), ("Peak Memory", "Not Measured"))):
             card.metric(label, value)
         if last:
-            benchmark_result(last)
+            benchmark_result(last, performance_limits)
             if not performance:
                 st.caption(" ".join(LIMITATIONS))
         add, download = st.columns(2)
-        last_version = resolve_dataset(state, last["version"]) if last and not disk and last["version"] in versions else None
-        current = last_version is not None and (last["revision"] or 0) == last_version.audit_sequence
+        last_version = resolve_dataset(state, last["version"]) if last and last["version"] in versions else None
+        current = last_version is not None and (last["revision"] or 0) == (
+            int(last_version.data_revision) if disk else last_version.audit_sequence)
         payload = {}
         receipt = {key: value for key, value in last.items() if key != "run_id"} if last else {}
         if performance:
-            mapping = effective_mapping(last_version.frame.columns, dict(last_version.mapping)) if last_version else {}
+            if disk and current:
+                with source.owner.reader(last["version"], revision=last["revision"], include_profile=False) as reader:
+                    mapping = effective_mapping(reader.info.columns, confirmed_business_roles(state, last["version"]))
+            elif last_version and not disk:
+                mapping = effective_mapping(last_version.frame.columns, dict(last_version.mapping))
+            else:
+                mapping = {}
             current = current and last["mapping"] == mapping
             payload = {**receipt, "dataset": identity[1], "method": METHOD,
-                       "status": status, "limitations": PERFORMANCE_LIMITS}
+                       "status": status, "limitations": performance_limits}
         elif last:
             payload = {**receipt, "benchmark_type": TYPES[0], "dataset": identity[1], "tolerance": str(TOLERANCE),
-                       "status": status, "limitations": LIMITATIONS}
-        if add.button("Add to Report", disabled=not current, width="stretch"):
+                       "status": status, "limitations": LIMITATIONS, "excluded": last["records"] - last["included"]}
+        report_requested = add.button("Add to Report", disabled=not current, width="stretch")
+        if report_requested and disk:
+            from metricverity.reports_ui import save_with_feedback
+
+            def capture():
+                store = source.owner.evidence
+                before = len(store.receipts)
+                title = PERFORMANCE if performance else f"{last['operation']} benchmark"
+                data = {**payload, "section_key": "Calculations & Methodology", "captured_details": payload}
+                if not performance:
+                    data["exact_result"] = last["actual"]
+                line = json_bytes({"type": "metadata", "format": "report-artifact", "payload": data})
+                store.save_stream(lambda output: output.write(line.decode().replace("\n", "") + "\n"),
+                                  title=title, section=ORIGIN, role=last["version"], revision=last["revision"],
+                                  version_id=last_version.version.version_id,
+                                  calculation={"columns": [] if performance else [last["column"]],
+                                               "formula": METHOD if performance else TEMPLATES[OPERATIONS[last["operation"]]].expression},
+                                  scope={"benchmark_run_id": last["run_id"], **({"mappings": mapping} if performance else {})})
+                return len(store.receipts) > before
+
+            save_with_feedback(capture, target=add)
+        elif report_requested:
             if performance:
                 name = PERFORMANCE
                 scope = ReportScope(METHOD, bindings=tuple(sorted(mapping.items())),
-                                    filters={"benchmark_at": last["timestamp"]}, limitations=PERFORMANCE_LIMITS)
+                                    filters={"benchmark_at": last["timestamp"]}, limitations=performance_limits)
                 evidence = {**payload, "rows": [], "section_key": "Calculations & Methodology",
                             "captured_details": payload}
             else:
@@ -309,7 +354,7 @@ def benchmark(source, review, *, disk=False):
             with compact_action_row(f"benchmark-history-{run_id}"):
                 with st.expander(label, key=f"benchmark-run-{run_id}"):
                     st.caption(f"{kind} · {identity[1]}")
-                    benchmark_result(row)
+                    benchmark_result(row, performance_limits)
                     st.caption(duration_label(row))
                     if kind != PERFORMANCE:
                         st.caption(" ".join(LIMITATIONS))

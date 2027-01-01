@@ -13,6 +13,12 @@ LIMITATIONS = (
     "Timing excludes parsing, Working Copy materialization, record reconciliation and browser activity.",
     "Peak memory is not measured in the shared application process.",
 )
+SQLITE_LIMITATIONS = (
+    LIMITATIONS[0],
+    "Timing includes opening the pinned revision and building a fresh profile.",
+    "Timing excludes ingestion, record reconciliation and browser activity.",
+    LIMITATIONS[2],
+)
 
 
 def profile_workload(raw, frame, mapping):

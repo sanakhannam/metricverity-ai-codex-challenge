@@ -22,7 +22,7 @@ from metricverity.disk_evidence_ui import add_report
 from metricverity.disk_transform_ui import transformation_controls, updated_table
 from metricverity.formula_library import TEMPLATES
 from metricverity.formulas import STREAMING_SCALARS
-from metricverity.formula_studio_ui import ACTIONS, apply_formula_mutation, formula_source_version, disk_column_history, formula_action_slots, formula_category, formula_heading, pending_controls
+from metricverity.formula_studio_ui import ACTIONS, apply_formula_mutation, disk_column_history, formula_action_slots, formula_category, formula_heading, pending_controls
 from metricverity.formula_studio_ui import scalar_scope
 from metricverity.modelling_ui import generated_code
 from metricverity.operation_catalog import BUSINESS_RECIPES, CATALOG, sql_selector_options
@@ -57,15 +57,11 @@ def disk_formula_workspace(source, versions):
 
 def render_disk_formula_studio(source, versions):
     state = st.session_state
-    roles = tuple(VERSIONS) if versions.working else ("Original",)
+    role = state.get("active-version", "Original")
     with st.container(border=True, key="workspace-card-integration"):
         heading = formula_heading()
-        with st.expander("Calculation source version"):
-            role = formula_source_version(roles, "disk-formula")
-            mode = st.radio("Calculation revision", ("Current revision", "Specific revision"), horizontal=True)
-            revision = st.number_input("Calculation revision number", min_value=0, step=1) if mode == "Specific revision" else None
         try:
-            with source.owner.reader(role, revision=revision, include_profile=False) as reader:
+            with source.owner.reader(role, include_profile=False) as reader:
                 columns = reader.info.columns
                 pinned = int(reader.info.revision)
                 source_count = reader.info.source_records
@@ -75,7 +71,7 @@ def render_disk_formula_studio(source, versions):
             return
         if notice := state.pop("disk-transform-notice", None):
             st.success(notice)
-        disk_column_history(source.owner.versions, role, pinned, heading, writable=revision is None)
+        disk_column_history(source.owner.versions, role, pinned, heading)
         updated_table(source, role, pinned)
         technology = st.selectbox("Technology", tuple(CATALOG), key="disk-custom-technology")
         requested_catalogue(technology, "disk-formula")
@@ -116,14 +112,10 @@ def render_disk_formula_studio(source, versions):
                                          pin=(source.identity, role, pinned), role=role, revision=pinned, record_count=record_count,
                                          scope=f"disk-custom:{technology}", references=references,
                                          connect_reference=partial(connect_disk_reference, source, "formula"))
-            elif revision is not None:
-                st.caption("Select Current revision to preview and apply a custom calculation.")
-                pending_controls()
             else:
                 transformation_controls(source, role, pinned, columns, custom=True)
             return
-        if revision is None:
-            transformation_controls(source, role, pinned, columns)
+        transformation_controls(source, role, pinned, columns)
         operations = categories[category]
         key = operation if recipe else st.selectbox("Select Operation", tuple(operations),
                            format_func=lambda item: TEMPLATES[item].name if item in TEMPLATES else "Custom arithmetic")
@@ -188,9 +180,9 @@ def render_disk_formula_studio(source, versions):
             report.button(ACTIONS[3], disabled=True, width="stretch")
             return
         _, result, rows, analysis = saved
-        if add.button(ACTIONS[2], disabled=revision is not None or result.value is None, width="stretch"):
+        if add.button(ACTIONS[2], disabled=result.value is None, width="stretch"):
             state["disk-formula-column"] = spec
-        if revision is None and state.get("disk-formula-column") == spec and result.value is not None:
+        if state.get("disk-formula-column") == spec and result.value is not None:
             broadcast_controls(source, spec, result.value, columns)
         if report.button(ACTIONS[3], disabled=result.value is None, width="stretch"):
             add_report(source, title=spec.label, section="Formula Studio", role=spec.role,

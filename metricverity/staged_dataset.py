@@ -255,7 +255,7 @@ class _DatasetOwner:
                 self._temporary.cleanup()
 
     @contextmanager
-    def reader(self, version="Original", *, include_profile=True, revision=None):
+    def reader(self, version="Original", *, include_profile=True, revision=None, benchmark_mapping=None):
         """Lease one thread-local read-only connection to one dataset version."""
         if version not in VERSIONS:
             raise DatasetQueryError("Choose Original or Cleaned.")
@@ -281,7 +281,9 @@ class _DatasetOwner:
                     self.versions.historical_view(db, version, revision, base=True)
                 columns, operations = bound_transforms(db, info.columns, revision, self.versions.fork_revision(db, version))
                 project_revision(db, operations)
-                if include_profile:
+                if benchmark_mapping is not None:
+                    records, profile = self.versions.benchmark_receipt(db, columns, benchmark_mapping)
+                elif include_profile:
                     records, profile = self.versions.receipt(db, version, revision, info.source_records, columns)
                 else:
                     records, = db.execute("SELECT count(*) FROM records").fetchone()

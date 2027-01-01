@@ -21,10 +21,10 @@ Open [MetricVerity AI on Streamlit Community Cloud](https://metricverity-ai.stre
 
 - Import and profile supported files or data connections. Inspect missing values, duplicates, inferred types, and field mappings.
 - Review individual or eligible bulk corrections with stable row IDs, before-and-after values, and Undo/Redo.
-- Connect tables, validate relationships, and run supported Formula Studio calculations against revision-pinned inputs and apply captured numeric scalars to one source row or every retained row.
+- Connect tables, validate relationships, and run supported Formula Studio calculations against the current revision of the active dataset role and apply captured numeric scalars to every retained row or to one row selected through the searchable Source Row ID dropdown.
 - Create KPIs and charts, ask supported business questions, and inspect the calculation, contributing rows, and exclusions.
 - Collect revision-pinned reports, export a checksummed Evidence Pack, and download or restore portable workspaces.
-- Run supported workflows manually and compare selected DataFrame calculations with an independent benchmark reference.
+- Run supported workflows manually and compare selected DataFrame and SQLite calculations with an independent benchmark reference.
 
 ## Application workspaces
 
@@ -38,7 +38,7 @@ Open [MetricVerity AI on Streamlit Community Cloud](https://metricverity-ai.stre
 | Business Insights & Root Cause | Ask supported analytical questions and trace answers to calculations and data. |
 | Reports & Export | Select captured results and export reports, tables, or evidence. |
 | Automation & Workspace Management | Run configured workflows, review run history, and manage portable workspaces. |
-| Settings & Benchmark Lab | Set display preferences and run supported DataFrame benchmarks. |
+| Settings & Benchmark Lab | Set display preferences and run supported benchmarks on DataFrame and SQLite. |
 
 ## System architecture
 
@@ -92,7 +92,7 @@ The included focused suite recorded **185 passing tests** on Python 3.14.7. It c
 
 ## Known limitations
 
-Supported operations, chart types, and automation steps vary by engine. Dashboard Designer supports both engines. Benchmark Lab execution is available on the DataFrame path. Workflow execution is manual. Portable workspace archives are unencrypted. [Full limitations](KNOWN_LIMITATIONS.md)
+Supported operations, chart types, and automation steps vary by engine. Dashboard Designer supports both engines. Benchmark Lab runs SUM, AVERAGE, MEDIAN, COUNT and Processing Performance on either engine. Results can be downloaded as JSON, collected in reports and restored from an archive that includes Saved Reports & Evidence. Workflow execution is manual. Portable workspace archives are unencrypted. [Full limitations](KNOWN_LIMITATIONS.md)
 
 ## License
 

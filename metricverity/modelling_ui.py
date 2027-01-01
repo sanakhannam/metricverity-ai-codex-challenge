@@ -27,7 +27,7 @@ from metricverity.formula_ui import (
     preview, select_inputs, show_unavailable, verification_summary,
 )
 from metricverity.formulas import FormulaInputs, calculate, has_formula_result
-from metricverity.formula_studio_ui import ACTIONS, apply_formula_mutation, formula_source_version, formula_action_slots, formula_category, formula_heading, frame_column_history, pending_controls
+from metricverity.formula_studio_ui import ACTIONS, apply_formula_mutation, formula_action_slots, formula_category, formula_heading, frame_column_history, pending_controls
 from metricverity.formula_studio_ui import scalar_scope
 from metricverity.result_columns_ui import scalar_payload
 from metricverity.ingestion import FileInputError
@@ -284,9 +284,6 @@ def save_column(calculation, table, draft, context, source_version, *, scalar_va
 def operations(source, raw, working, mapping, review, tables, active_table, version, connect, heading):
     state = st.session_state
     scope = f"integration:{sha256(repr(source.identity).encode()).hexdigest()}"
-    with st.expander("Calculation source version"):
-        versions = ("Original", "Cleaned") if "cleaning_review" in state else ("Original",)
-        version = formula_source_version(versions, scope)
     preferences = state.setdefault("workspace_preferences", {})
     previous_category = preferences.get("formula:library:category")
     previous_template = preferences.get(f"formula:{previous_category}:template")

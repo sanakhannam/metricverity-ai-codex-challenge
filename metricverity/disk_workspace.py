@@ -359,6 +359,17 @@ def read_archive(path, stack: ExitStack):
         roles = {"Original": versions.original}
         if versions.working:
             roles["Cleaned"] = versions.working
+        if "benchmarks" in settings:
+            from metricverity.benchmarks import validate_history
+
+            with owner.reader("Original", revision=0, include_profile=False) as reader:
+                source_records = reader.info.source_records
+            runs = validate_history(settings["benchmarks"], identity, roles, 0, source_records, disk=True)
+            with owner.versions.transaction() as db:
+                for row in runs:
+                    owner.versions.select_revision(db, row["version"], row["revision"])
+                    require(row["records"] <= source_records, "Invalid benchmark record coverage.")
+            settings["benchmarks"] = runs
         for key, receipt in manifest.get("reports", {}).items():
             require(isinstance(receipt, dict) and isinstance(receipt.get("role"), str)
                     and receipt["role"] in roles and receipt.get("version_id") == roles[receipt["role"]].version_id
