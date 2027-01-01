@@ -214,9 +214,16 @@ For recorded verification results, refer to [Engineering Verification & Performa
 - [Engineering Evidence & Verification](docs/ENGINEERING_EVIDENCE.md)
 - [Changelog](CHANGELOG.md)
 
-## Known limitations
+## Known Limitations
 
-Supported operations, chart types, and automation steps vary by engine. Dashboard Designer supports both engines. Benchmark Lab runs SUM, AVERAGE, MEDIAN, COUNT and Processing Performance on either engine. Results can be downloaded as JSON, collected in reports and restored from an archive that includes Saved Reports & Evidence. Workflow execution is manual. Portable workspace archives are unencrypted. [Full limitations](KNOWN_LIMITATIONS.md)
+MetricVerity AI continues to evolve, with ongoing improvements to analytical coverage, scalability, and cross-engine consistency.
+
+- Supported operations and features may vary across processing engines and analytical technologies.
+- Processing capacity and performance depend on dataset characteristics, system resources, and hosting environments.
+- Workflow automation currently requires manual execution.
+- Portable workspace archives are not encrypted and should be stored and shared securely.
+
+For detailed information, see [Known Limitations](KNOWN_LIMITATIONS.md).
 
 ## License
 
