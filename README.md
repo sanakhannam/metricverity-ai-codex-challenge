@@ -171,7 +171,7 @@ python -m pip check
 python -m pytest -q -p no:cacheprovider tests
 ```
 
-The included focused suite recorded **185 passing tests** on Python 3.14.7. It covers cleaning, reconciliation, integration, calculations, selected reports, and download integrity. [Reproduction details](docs/ENGINEERING_EVIDENCE.md#reproduce-the-synthetic-sales-reconciliation)
+The included focused suite recorded **185 passing tests** on Python 3.14.7. It covers cleaning, reconciliation, integration, calculations, selected reports, and download integrity. [Reproduction details](docs/ENGINEERING_EVIDENCE.md#reproducibility)
 
 ## Documentation
 
