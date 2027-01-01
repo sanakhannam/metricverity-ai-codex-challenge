@@ -18,6 +18,22 @@ Designed for data analysts, business analysts, and organizations, MetricVerity A
 
 Its goal is to make data analytics more reliable, transparent, reproducible, and trustworthy.
 
+## Why MetricVerity AI?
+
+Reliable decisions begin with reliable data. Missing values, duplicate records, inconsistent formats, incorrect calculations, and undocumented transformations can undermine even the most sophisticated dashboards.
+
+Analytical workflows often span multiple tools, making it difficult to maintain consistency, trace changes, reproduce results, and verify the evidence behind business decisions.
+
+MetricVerity AI addresses these challenges through five core principles:
+
+- **Data Integrity:** Preserve original data and apply controlled corrections to a Working Copy.
+- **Transparency:** Make data transformations, calculations, and analytical decisions traceable.
+- **Verification:** Connect analytical results to supporting data, calculations, and evidence.
+- **Reusability:** Design analytical capabilities to work across different domains, schemas, and dataset sizes.
+- **Unified Analytics:** Bring data preparation, modelling, business intelligence, reporting, and automation into one platform.
+
+MetricVerity AI is built around a fundamental belief: an insight is only as trustworthy as the data and evidence behind it.
+
 ## Live application
 
 Open [MetricVerity AI on Streamlit Community Cloud](https://metricverity-ai.streamlit.app/) to use the hosted application. The [local setup](#run-locally) runs a separate instance on your machine.
