@@ -68,6 +68,38 @@ Operation availability, visualization coverage, and execution capabilities vary 
 
 For detailed functionality and engine coverage, see [Workspace Documentation](docs/WORKSPACES.md).
 
+## End-to-End Workflow
+
+MetricVerity AI connects data preparation, analytical execution, business intelligence, and verification into a unified analytical lifecycle.
+
+```mermaid
+flowchart TD
+    A["01. Upload & Connect Data"] --> B["02. Profile & Validate Data"]
+    B --> C["03. Clean & Transform Data"]
+    C --> D["04. Data Integration & Modelling"]
+    D --> E["05. Analytics, KPIs & Dashboards"]
+    E --> F["06. Business Insights & Root Cause"]
+    F --> G["07. Reports & Export"]
+    G --> H["08. Automation & Workspace Management"]
+    H --> I["09. Settings & Benchmark Lab"]
+```
+
+### From Raw Data to Verified Insights
+
+1. **Ingest:** Import a dataset or establish a supported data connection.
+2. **Understand:** Inspect the dataset structure, quality, and potential issues.
+3. **Prepare:** Preserve the Original Dataset and apply reviewed corrections to a Working Copy.
+4. **Model:** Integrate related data and perform supported analytical calculations.
+5. **Analyze:** Explore KPIs, visualizations, and interactive dashboards.
+6. **Investigate:** Ask business questions and examine supporting analytical evidence.
+7. **Deliver:** Generate reports and export selected results with supporting evidence.
+8. **Reuse:** Configure reusable workflows and preserve portable workspace states.
+9. **Verify:** Compare supported calculations against independent benchmark references.
+
+This workflow is flexible rather than strictly sequential. Users can revisit relevant workspaces, refine their analysis, and work with supported dataset revisions as their analytical objectives evolve.
+
+Throughout the lifecycle, MetricVerity AI emphasizes original data preservation, controlled transformations, traceability, and evidence-driven analytical results.
+
 ## System architecture
 
 Streamlit provides the interface. The application separates ingestion, validation, review, calculation, and report generation. Supported small datasets use DataFrame execution. Larger staged datasets use disk-backed SQLite for full-revision queries and bounded page reads. The imported Original is immutable. A Working Copy starts from a known revision, and approved changes retain stable row IDs and an audit trail. [Architecture](docs/ARCHITECTURE.md)
